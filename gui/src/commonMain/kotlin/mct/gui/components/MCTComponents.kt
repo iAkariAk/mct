@@ -67,13 +67,7 @@ fun SectionTitle(text: String, icon: ImageVector? = null) {
     }
 }
 
-/**
- * A labelled path field with a browse button.
- *
- * With [mustExist] set (the default, for paths that are read), a path that does not resolve is
- * reported under the field instead of surfacing later as a failed run. Destinations the run
- * creates pass `mustExist = false`.
- */
+/** [mustExist] flags a missing path under the field instead of letting the run fail later. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PathRow(
@@ -82,7 +76,6 @@ fun PathRow(
     onValueChange: (String) -> Unit,
     placeholder: String = "",
     mustExist: Boolean = true,
-    /** `null` for a field that is typed rather than picked, e.g. a project name. */
     onBrowse: (() -> Unit)? = null,
 ) {
     val missing = rememberMissingPath(value, mustExist)
@@ -128,12 +121,7 @@ fun PathRow(
 
 private const val PATH_CHECK_DEBOUNCE_MILLIS = 250L
 
-/**
- * Whether [value] names something that is not on disk, resolved off the UI thread.
- *
- * The delay keeps a path that is being typed from flashing the warning on every keystroke; the
- * warning clears immediately instead, so it never outlives the value that produced it.
- */
+/** Debounced off-UI-thread existence check so typing does not flash the warning per keystroke. */
 @Composable
 internal fun rememberMissingPath(value: String, mustExist: Boolean): Boolean {
     var missing by remember { mutableStateOf(false) }
@@ -146,12 +134,6 @@ internal fun rememberMissingPath(value: String, mustExist: Boolean): Boolean {
     return missing
 }
 
-/**
- * A titled group of related controls.
- *
- * Panels are assembled from these cards instead of loose dividers: the content sits on a tonal
- * surface with the same icon/title header, keeping every section visually consistent.
- */
 @Composable
 fun PanelSection(
     title: String,
@@ -174,16 +156,7 @@ fun PanelSection(
     }
 }
 
-/**
- * Equal-width single-select button group.
- *
- * Material 3 Expressive replaces segmented buttons with the *connected button group*, which
- * applies shape morph when a button is pressed and when it becomes selected. Buttons are laid
- * out with equal weight, so the group always fills its row without manual width arithmetic.
- *
- * Implemented on the public [ButtonGroup] API: each entry is a registered [customItem] whose
- * content is a [ToggleButton] using the leading / middle / trailing connected shapes.
- */
+/** Equal-width single-select group over `ButtonGroup` `customItem`s: the expressive connected group morphs its shapes, which segmented buttons cannot. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> EnumButtonGroup(
@@ -194,9 +167,7 @@ fun <T> EnumButtonGroup(
     modifier: Modifier = Modifier,
 ) {
     ButtonGroup(
-        // Items carry `weight`, so they normally share the row exactly. The indicator is kept
-        // wired because the group moves items into its menu when they genuinely cannot fit --
-        // without it those options would silently disappear.
+        // Without the overflow indicator, entries that cannot fit would silently disappear into the menu.
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -207,8 +178,7 @@ fun <T> EnumButtonGroup(
             customItem(
                 buttonGroupContent = {
                     val interactionSource = remember { MutableInteractionSource() }
-                    // A lone entry has no neighbours to connect to, so it keeps the regular
-                    // toggle-button shape instead of the asymmetric leading shape.
+                    // A lone entry has no neighbours, so it keeps the regular shape.
                     val shapes = when {
                         single -> ToggleButtonDefaults.shapesFor(ButtonDefaults.MinHeight)
                         index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -244,15 +214,7 @@ fun <T> EnumButtonGroup(
 /** Smallest weight a collapsing entry keeps, so [androidx.compose.foundation.layout.RowScope.weight] stays valid. */
 private const val MinWeight = 0.001f
 
-/**
- * Connected button group of *actions* that collapses into a single cancel button while one of them
- * runs.
- *
- * Running a project command takes minutes, so the group morphs instead of just greying out: the
- * other entries animate their width and opacity to zero and the running one grows to the whole
- * group, takes the error container colour and becomes the cancel affordance. Widths are animated
- * through the entries' weights, which keeps the connected geometry intact the whole way.
- */
+/** Action group that morphs into one cancel button while an action runs; weights animate so the connected geometry survives. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> CollapsibleActionButtonGroup(
@@ -267,14 +229,13 @@ fun <T> CollapsibleActionButtonGroup(
     modifier: Modifier = Modifier,
 ) {
     val motionScheme = MaterialTheme.motionScheme
-    // Single progress for the whole bar: every entry reads the same value, so they stay in step.
+    // One progress for the whole group keeps every entry in step.
     val collapse by animateFloatAsState(
         targetValue = if (running != null) 1f else 0f,
         animationSpec = motionScheme.defaultSpatialSpec(),
         label = "action-collapse",
     )
-    // Entry contents fade out on the fast curve, i.e. before their buttons are narrow enough to
-    // clip them: a glyph still visible while the button shrinks would be cut in half mid-animation.
+    // Fast curve: contents fade before the buttons are narrow enough to clip them.
     val contentAlpha by animateFloatAsState(
         targetValue = if (running != null) 0f else 1f,
         animationSpec = motionScheme.fastEffectsSpec(),
@@ -294,7 +255,7 @@ fun <T> CollapsibleActionButtonGroup(
             customItem(
                 buttonGroupContent = {
                     val shapes = when {
-                        // Once the group has visually collapsed, the survivor is a lone button.
+                        // Collapsed, the survivor is a lone button.
                         collapse > 0.5f && isRunning -> ButtonDefaults.shapes()
                         single -> ButtonDefaults.shapes()
                         index == 0 -> ButtonShapes(
@@ -312,17 +273,15 @@ fun <T> CollapsibleActionButtonGroup(
                             pressedShape = ButtonGroupDefaults.connectedMiddleButtonPressShape,
                         )
                     }
-                    // The running entry grows by the weight the others give up, so the row always
-                    // adds up to its original width. A collapsed entry keeps a sliver of weight:
-                    // `Modifier.weight` rejects zero, and at zero width it is invisible anyway.
+                    // The running entry takes the weight others give up, keeping the row's width;
+                    // a collapsed sliver stays above zero because `Modifier.weight` rejects zero.
                     val weight = when {
                         collapsed -> (1f - collapse).coerceAtLeast(MinWeight)
                         isRunning -> 1f + (entries.size - 1) * collapse
                         else -> 1f
                     }
                     Button(
-                        // A collapsed entry is a sliver; it must not fire its action if a click
-                        // still lands on it.
+                        // A collapsed sliver must not fire its action if a click still lands on it.
                         onClick = {
                             when {
                                 running == null -> onAction(entry)
@@ -330,9 +289,6 @@ fun <T> CollapsibleActionButtonGroup(
                                 else -> Unit
                             }
                         },
-                        // Collapsing entries are disabled: they are not actionable while another
-                        // entry runs, and the group's own disabled colours read as such. Only the
-                        // entry that becomes the cancel button stays interactive.
                         enabled = isRunning || running == null && enabled,
                         shapes = shapes,
                         colors = if (isRunning) {
@@ -363,8 +319,6 @@ fun <T> CollapsibleActionButtonGroup(
                         ) { canceling ->
                             Row(
                                 modifier = Modifier.graphicsLayer {
-                                    // Only the entries that are collapsing: the one that stays on
-                                    // screen keeps its label, including the cancel label.
                                     if (collapsed) alpha = contentAlpha
                                 },
                                 verticalAlignment = Alignment.CenterVertically,
@@ -408,7 +362,6 @@ fun ActionButton(
     onClick: () -> Unit,
     enabled: Boolean,
     onCancel: (() -> Unit)? = null,
-    /** Label of the cancel affordance the button morphs into while [running]; see [onCancel]. */
     cancelLabel: String = "取消",
     modifier: Modifier = Modifier,
 ) {
@@ -428,7 +381,6 @@ fun ActionButton(
         enabled && visualState == ActionButtonVisualState.Idle
     }
 
-    // MD3 expressive: animate container color smoothly between primary and error
     val containerColor by animateColorAsState(
         targetValue = if (visualState == ActionButtonVisualState.Cancellable) {
             MaterialTheme.colorScheme.error
@@ -439,7 +391,6 @@ fun ActionButton(
         label = "cancelBtnContainerColor"
     )
 
-    // MD3 expressive: animate content color to match container
     val contentColor by animateColorAsState(
         targetValue = if (visualState == ActionButtonVisualState.Cancellable) {
             MaterialTheme.colorScheme.onError
@@ -450,8 +401,7 @@ fun ActionButton(
         label = "cancelBtnContentColor"
     )
 
-    // Hover is a bounded transition. The previous infinite cancel pulse kept the whole
-    // button recomposing for as long as a translation was running.
+    // Hover is a bounded transition: an infinite cancel pulse would recompose the whole button for as long as a translation runs.
     val scale = animateFloatAsState(
         targetValue = when {
             !isHovered -> 1f
@@ -478,18 +428,15 @@ fun ActionButton(
             if (visualState == ActionButtonVisualState.Cancellable) onCancel?.invoke()
             else onClick()
         },
-        // Expressive button shapes: the container morphs to `pressedShape` while pressed.
         shapes = shapes,
         enabled = buttonEnabled,
         modifier = modifier
             .fillMaxWidth()
-            // A minimum rather than a fixed height: the label ellipsises on a narrow window, but a
-            // wrapped one must be allowed to grow instead of being clipped to 44dp.
+            // A minimum, not a fixed height: a wrapped label must grow rather than be clipped.
             .heightIn(min = 44.dp)
             .hoverable(interactionSource, enabled = buttonEnabled)
             .graphicsLayer {
-                // This block re-runs on every frame of the hover animation, so nothing
-                // allocatable belongs here.
+                // Re-runs every frame of the hover animation: nothing allocatable here.
                 scaleX = scale.value
                 scaleY = scale.value
                 shadowElevation = with(density) { elevation.value.dp.toPx() }
@@ -634,8 +581,7 @@ fun MapInfoFields(
     onValueChange: (MapInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Raw text is kept locally so a half-typed value (a trailing ", ", a lone space) is not
-    // normalized away while the user is still typing; the parsed form is only what is emitted.
+    // Raw text is kept locally so a half-typed value (trailing ", ", a lone space) is not normalized away mid-typing; only the parsed form is emitted.
     var name by remember { mutableStateOf(value.name.orEmpty()) }
     var source by remember { mutableStateOf(value.source.orEmpty()) }
     var version by remember { mutableStateOf(value.version.orEmpty()) }

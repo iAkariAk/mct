@@ -25,9 +25,8 @@ configurations.matching { it.name.startsWith("desktop") }.configureEach {
 }
 
 kotlin {
-    // Named "desktop" rather than the default "jvm" so the platform-specific source set is
-    // `desktopMain`; the Compose desktop application below binds to it by target type, not name, so
-    // `:gui:run` and the packaging tasks keep their names.
+    // Named `desktop` (not the default `jvm`) so the source set is `desktopMain`; Compose binds by
+    // target type, keeping the task names.
     jvm("desktop") {
         mainRun {
             mainClass.set("mct.gui.MainKt")
@@ -37,24 +36,17 @@ kotlin {
     android {
         namespace = "mct.gui"
         compileSdk = 36
-        // 26 rather than 24: mordant's JVM terminal interface (pulled in through the CLI) is dexed
-        // only from API 26 up, and the project workflow runs the CLI in process.
+        // 26, not 24: mordant's JVM interface is dexed only from API 26 and the CLI runs in process.
         minSdk = 26
-        // Matches the project toolchain: `:mct`/`:cli`/`:extra` are published at JVM target 25 and
-        // the compiler refuses to inline their bytecode into anything lower, so the Android target
-        // has to be on the same level. D8 handles that class-file version; the desugaring above
-        // covers the APIs it needs.
+        // Must match the other modules' JVM 25: their bytecode cannot inline lower.
         compilerOptions { jvmTarget.set(JvmTarget.JVM_25) }
-        // `java.time` behind `Clock`/`formatEpochDate`, and `java.util.concurrent.atomic` behind the
-        // console state, are API 26+; desugaring supplies them down to minSdk.
+        // Supplies API 26+ `java.time` and atomic classes down to minSdk.
         enableCoreLibraryDesugaring = true
     }
 
     sourceSets {
-        // The code both JVM targets share. A plain `srcDir` rather than a hierarchy group: the
-        // AGP Kotlin target does not take part in the hierarchy template, so a group would leave
-        // `androidMain` with no parent and every `expect` in commonMain unresolved on Android.
-        // The physical directory is shared, so there is still exactly one copy of each file.
+        // Plain `srcDir`, not a hierarchy group: the AGP Kotlin target skips the hierarchy template,
+        // which would orphan `androidMain` and leave its `expect`s unresolved.
         getByName("desktopMain").kotlin.srcDir("src/jvmSharedMain/kotlin")
         getByName("androidMain").kotlin.srcDir("src/jvmSharedMain/kotlin")
 
@@ -80,12 +72,10 @@ kotlin {
         }
 
         getByName("desktopMain").dependencies {
-            // The host's Compose desktop dependency (`desktop` + the host Skiko build), for every
-            // build type: a distribution only ever runs on the platform it was packaged for.
+            // Host-only: a distribution runs on the platform it was packaged for.
             implementation(compose.desktop.currentOs)
             implementation(libs.kiteimage)
             implementation(libs.kiteimage.compose)
-            // Supplies Dispatchers.Main on the desktop.
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.bundles.jna)
         }
@@ -93,16 +83,13 @@ kotlin {
         getByName("androidMain").dependencies {
             implementation(libs.kiteimage)
             implementation(libs.kiteimage.compose)
-            // Supplies Dispatchers.Main on Android.
             implementation(libs.kotlinx.coroutines.android)
         }
     }
 }
 
 dependencies {
-    // The desugaring runtime is consumed by the app's dexing step, so the dependency is declared
-    // here as well as enabled on the target above: the library variant alone does not put it on the
-    // app's compile classpath.
+    // Needed on the compile classpath too, although the target above enables desugaring.
     add("coreLibraryDesugaring", libs.com.android.desugar.jdk.libs)
 
     val composeVersion = libs.versions.compose.get()

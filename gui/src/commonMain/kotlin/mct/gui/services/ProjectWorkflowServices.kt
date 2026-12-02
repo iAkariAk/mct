@@ -13,14 +13,7 @@ import mct.gui.platform.ioDispatcher
 import mct.gui.util.*
 import okio.Path.Companion.toPath
 
-/**
- * Create a project by delegating to the CLI implementation.
- *
- * [projectDirectory] is the CLI working directory. The CLI creates
- * `[projectDirectory]/[name]`, copies the source world into `src`, and writes
- * `mct.toml`. Returning the new root lets the GUI immediately switch from the
- * parent directory to the created project.
- */
+// [projectDirectory] is the CLI working directory, in which the CLI creates `[projectDirectory]/[name]`; returns that root.
 context(env: Env)
 suspend fun initialiseProject(
     projectDirectory: String,
@@ -42,8 +35,7 @@ suspend fun initialiseProject(
         "项目名称解析后不在工作目录内: $projectRoot"
     }
 
-    // The CLI creates `projectRoot/src` before walking the source tree; if the source contains
-    // that directory, the copy recurses into itself.
+    // The CLI creates `projectRoot/src` before walking the source tree; a source containing it makes the copy recurse into itself.
     val sourceRoot = absolutePathOf(source).toPath().normalized()
     val sourcePrefix = "$sourceRoot${okio.Path.DIRECTORY_SEPARATOR}"
     val projectPrefix = "$projectRoot${okio.Path.DIRECTORY_SEPARATOR}"
@@ -57,10 +49,7 @@ suspend fun initialiseProject(
     runCliCommand(
         listOf(
             "project", "init", projectName,
-            // `project init` reads `--project-dir` as the directory it creates `[name]` under, so
-            // the working directory is what the CLI must be told, not the project root it derives
-            // from it. Spelled out here rather than appended by the runner: the console line below
-            // is the only record of the directory a run used.
+            // `project init` takes `--project-dir` as the directory it creates `[name]` under, so pass the working directory, not the derived root.
             "--project-dir", workingDirectory.toString(),
             "--from", sourceRoot.toString(),
             "--translation-engine", engine.key,
@@ -107,36 +96,18 @@ private suspend fun runProjectCommand(projectDirectory: String, command: String)
     runCliCommand(listOf("project", command, "--project-dir", root))
 }
 
-/**
- * Run one `mct` command in process, with [arguments] as its complete argument list.
- *
- * The caller spells out every path the command needs, `--project-dir` included; nothing is appended
- * behind its back, so what the console reports as `CLI > mct …` is exactly what ran.
- *
- * An expect because the implementation has to swap the process's `System.out` to capture what the
- * CLI prints; both JVM targets do that identically, so the actual lives in `jvmSharedMain`.
- */
+// In-process `mct` run; an expect because the implementation swaps `System.out` to capture output on both JVM targets.
 context(env: Env)
 internal expect suspend fun runCliCommand(arguments: List<String>)
 
-/**
- * Read `mct.toml` into the CLI's own [ProjectConfig].
- *
- * Decoding uses the CLI's [MCTToml], so exactly the files the CLI accepts are accepted here and
- * the GUI writes back the same shape the CLI's own writer produces. This is a read/write of the
- * *CLI's* configuration type, not a second parser: nothing about `mct.toml` is re-implemented in
- * the GUI.
- */
+// Read via the CLI's own [MCTToml], so the GUI accepts exactly the files the CLI does.
 context(env: Env)
 suspend fun readProjectConfig(projectDirectory: String): ProjectConfig = withContext(ioDispatcher) {
     val path = joinPath(requireProjectRoot(projectDirectory), PROJECT_FILE)
     env.logger.info { "读取项目配置: $path" }
     val text = env.fs.read(path.toPath()) { readUtf8() }
     val config = MCTToml.decodeFromString<ProjectConfig>(text)
-    // `ai.api_url` / `token` / `model` decode through `EnvvarString`, so `@NAME` is already
-    // replaced by its value. The file must keep the reference instead: the editor shows the
-    // snapshot and a save writes it back, so resolving it here would leak the secret into
-    // `mct.toml`. Reading the same section as plain strings gives the text as it is on disk.
+    // `EnvvarString` already expanded `@NAME`; rereading as plain strings keeps the reference so a save cannot leak the secret into `mct.toml`.
     val raw = runCatching { MCTToml.decodeFromString<RawAiConfig>(text).ai }.getOrNull()
         ?: return@withContext config
     config.copy(
@@ -148,7 +119,7 @@ suspend fun readProjectConfig(projectDirectory: String): ProjectConfig = withCon
     )
 }
 
-/** The `[ai]` credentials exactly as written in `mct.toml`, `@NAME` references included. */
+/** `[ai]` credentials exactly as written, `@NAME` references included. */
 @Serializable
 private data class RawAiConfig(val ai: RawAiSection = RawAiSection())
 
@@ -159,18 +130,8 @@ private data class RawAiSection(
     val model: String? = null,
 )
 
-/**
- * Write [config] back to `mct.toml`, comments included (the CLI's `@TomlComments` survive).
- *
- * `ai.literature_style` is a `@TomlMultiline` block, and ktoml's encoder emits one newline more
- * than its decoder consumes. Writing the value as-is would therefore append a newline to that
- * prompt on every save, so the surplus one is dropped here: a save is then idempotent, and the CLI
- * still reads back exactly the value the GUI shows.
- *
- * The encoded text is decoded once before it is written. ktoml's writer does not escape every
- * backslash, so a value can encode into something its own reader rejects; the CLI would then fail
- * to read the project at all. Refusing the write keeps the previous file intact instead.
- */
+// ktoml's encoder emits one surplus newline for `@TomlMultiline` `ai.literature_style`; dropping it keeps repeated saves idempotent.
+// The text is decoded once before writing because ktoml does not escape every backslash, and a value its own reader rejects would break the CLI.
 context(env: Env)
 suspend fun writeProjectConfig(projectDirectory: String, config: ProjectConfig) = withContext(ioDispatcher) {
     val path = joinPath(requireProjectRoot(projectDirectory), PROJECT_FILE)

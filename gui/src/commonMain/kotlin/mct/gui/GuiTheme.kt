@@ -11,13 +11,7 @@ import androidx.compose.ui.graphics.Shape
 import mct.gui.model.GuiSettings
 import mct.gui.util.ThemeState
 
-/**
- * The application theme: the persisted dynamic colour scheme when [GuiSettings.isDynamicThemeEnabled],
- * the plain light/dark scheme otherwise, and the background surface the app is clipped into.
- *
- * [contentShape] is the corner radius of that surface. Desktop passes a square shape while its
- * window is maximized, because the radius would only carve transparent notches out of the desktop.
- */
+/** Persisted dynamic scheme when enabled, else plain light/dark, clipped into [contentShape]; desktop passes a square shape while maximized so the radius does not carve transparent notches. */
 @Composable
 fun GuiTheme(
     contentShape: Shape = MaterialTheme.shapes.medium,

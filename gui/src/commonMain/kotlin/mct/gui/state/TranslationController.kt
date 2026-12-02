@@ -22,14 +22,7 @@ import mct.gui.services.listModels
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-/**
- * Observable state of the translate panel plus the OpenAI client behind it.
- *
- * The client lifecycle is confined here: [setupApiClient] probes credentials and lists
- * models, [setupChatCompletion] installs a completion call for the selected model, and
- * [close] releases both. Races with UI edits are handled by re-checking credentials
- * before installing a probed client.
- */
+/** Translate-panel state plus the OpenAI client, whose lifecycle is confined here; a probe installs only if credentials are still current. */
 class TranslationController(
     val clientManager: ClientManager,
     private val env: Env,
@@ -39,7 +32,6 @@ class TranslationController(
 ) {
     var state by mutableStateOf(TranslateState())
 
-    // ── Translation progress / token usage ──────────────────────
     var progress by mutableFloatStateOf(0f)
     var status by mutableStateOf("")
     var lastTokenConsume by mutableIntStateOf(0)
@@ -50,11 +42,9 @@ class TranslationController(
     /** Credentials whose probe succeeded; a repeated setup with the same pair is a no-op. */
     private var lastProbedCredentials: Pair<String, String>? = null
 
-    /** The in-flight "AI optimize" request, if any. */
     private var optimizeJob: Job? = null
 
-    // Sign callbacks arrive from IO workers, so they hop onto [scope] before
-    // touching snapshot state.
+    // Sign callbacks arrive on IO workers, so they hop onto [scope] before touching snapshot state.
 
     fun onProgress(sign: TranslateSign.Progress) = scope.launch {
         progress = sign.progress
@@ -66,15 +56,11 @@ class TranslationController(
         totalTokenConsume += count
     }
 
-    /** Reset the progress display before starting a new translation. */
     fun resetProgress() {
         progress = 0f
         status = ""
     }
 
-    // ── API client ──────────────────────────────────────────────
-
-    /** Probe the configured API URL / token and fetch the available models. */
     suspend fun setupApiClient() {
         val (url, token) = withContext(Dispatchers.Main) {
             state.apiUrl.ifBlank { null } to state.apiToken
@@ -93,12 +79,9 @@ class TranslationController(
             return
         }
 
-        // Editing an unrelated field re-runs the caller's effect; skip the network round-trip
-        // unless the credentials actually changed.
+        // Editing an unrelated field re-runs the caller's effect; skip the round-trip unless the credentials changed.
         if (lastProbedCredentials == (url.orEmpty() to token) && clientManager.openAIClient != null) {
-            // The client is still the probed one, but the call may have been cleared by a failed
-            // probe in between (the token was edited to a wrong value and back). Without rebuilding
-            // it here, "开始翻译" would keep reporting "没有 API 连接" until the app restarts.
+            // A failed probe may have cleared the call (token edited wrong and back), so rebuild it or "开始翻译" reports 没有 API 连接.
             if (clientManager.chatCompletionCall == null) setupChatCompletion()
             return
         }
@@ -114,11 +97,7 @@ class TranslationController(
             val probedClient = withContext(ioDispatcher) {
                 with(env) { createOpenAIClient(url, token) }.also { candidate = it }
             }
-            // A missing model list is not a missing connection: several OpenAI-compatible gateways do
-            // not implement `GET /models`, and refusing to install the client because of that left the
-            // AI engine unusable with no way back. The failure is reported, `availableModels` stays
-            // empty — which is also what makes the model field editable — and a wrong credential
-            // still surfaces as an error when a translation is actually requested.
+            // Many OpenAI-compatible gateways lack `GET /models`; install the client anyway with an empty list and a warning.
             val models = withContext(ioDispatcher) {
                 runCatching { probedClient.listModels() }
                     .onFailure { error ->
@@ -151,8 +130,7 @@ class TranslationController(
             if (previous !== probedClient) closeClient(previous)
 
             withContext(Dispatchers.Main) {
-                // Always attempted: `setupChatCompletion` skips a model that is absent from a probed
-                // list itself, and with no list at all the configured model is the only candidate.
+                // Always attempted: `setupChatCompletion` itself skips a model missing from a probed list.
                 setupChatCompletion()
             }
         } catch (e: CancellationException) {
@@ -167,14 +145,12 @@ class TranslationController(
                 }
             }
         } finally {
-            // A probe that did not install its client must not stay remembered as done: the same
-            // credentials would then be skipped on the next run and never retried.
+            // A probe that did not install must not stay remembered, or the next run would skip it and never retry.
             if (!installed) lastProbedCredentials = null
             if (!installed) closeClient(candidate)
         }
     }
 
-    /** Create (or switch) the [ChatCompletionCall] for the current model. */
     suspend fun setupChatCompletion() {
         if (clientManager.openAIClient == null) return
         val model = state.model
@@ -197,13 +173,7 @@ class TranslationController(
         }
     }
 
-    /**
-     * Run an "AI optimize" pass over the current literature-style prompt.
-     *
-     * Runs on [scope] rather than a panel's composition scope: leaving the translate tab must
-     * not cancel a paid request, and the result is written into the current state, so edits the
-     * user makes while the request is in flight survive.
-     */
+    /** Launched on [scope], not a composition scope, so leaving the tab cannot cancel a paid request; the result merges into current state. */
     fun optimizeLiteratureStyle() {
         if (optimizeJob?.isActive == true) return
         val cl = clientManager.chatCompletionCall
@@ -239,7 +209,6 @@ class TranslationController(
         }
     }
 
-    /** Release the OpenAI clients and refuse further installs. */
     fun close() {
         disposed.store(true)
         runCatching { clientManager.openAIClient?.close() }

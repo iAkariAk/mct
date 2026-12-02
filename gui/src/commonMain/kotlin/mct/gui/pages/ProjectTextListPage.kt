@@ -27,14 +27,7 @@ import mct.gui.model.ProjectTextFile
 import mct.gui.state.ProjectController
 import mct.gui.state.ProjectTableEditor
 
-/**
- * One text file of the project as a list: `mappings.json`, `missing.json` or `terms.json`.
- *
- * The editable files share this page with the read-only one — same rows, same search, and editing
- * affordances appear only when the file is editable: a FAB to add an entry, a swipe to delete one
- * and a tap to change one. Entries are edited in memory and written by the save button, exactly like
- * `mct.toml`.
- */
+/** One text file as a list; edits stay in memory until the save button writes them. */
 @Composable
 fun ProjectTextListSection(
     controller: ProjectController,
@@ -44,10 +37,9 @@ fun ProjectTextListSection(
     val entries = controller.entriesOf(file)
     val table = controller.editorOf(file)
     val path = controller.pathOf(file)
-    // A running `mct project` command rewrites the tables at its end, so editing is frozen while it
-    // lasts: anything saved now would be replaced by the run's own version.
+    // A running `mct project` rewrites the tables at exit, so saving now would be overwritten.
     val editing = table != null && !controller.isCommandRunning
-    // Reset the query per file: the pages are different lists with different filters.
+    // Reset the query per file: each page is a different list with its own filter.
     var query by remember(file) { mutableStateOf("") }
     var edit by remember(file) { mutableStateOf<EntryEdit?>(null) }
     val filtered = remember(query, entries) { filterEntries(entries, query) }
@@ -76,8 +68,7 @@ fun ProjectTextListSection(
                 }
 
                 else -> LazyColumn(
-                    // Rows, not cards: each entry is a source line and its translation, and the
-                    // source text is what sets the row's natural width.
+                    // Rows, not cards: the source text sets each row's natural width.
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 96.dp),
@@ -180,13 +171,7 @@ private fun TextListHeader(
     }
 }
 
-/**
- * Title, counters and the file's actions.
- *
- * A [FlowRow]: the title block keeps the row's remaining width, and the counters and buttons wrap
- * onto a second line when the window is too narrow for all of them instead of squeezing the title
- * into an ellipsis.
- */
+/** Title, counters and actions in a [FlowRow] so they wrap instead of squeezing the title to an ellipsis. */
 @Composable
 private fun TextListHeaderTitle(
     controller: ProjectController,
@@ -198,8 +183,7 @@ private fun TextListHeaderTitle(
     table: ProjectTableEditor?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // Title on its own line: it names the file, it is the widest text on the page, and sharing
-        // a row with the counters squeezed it to an ellipsis on a narrow window.
+        // Title on its own line: sharing it with the counters squeezed it to an ellipsis.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -231,17 +215,14 @@ private fun TextListHeaderTitle(
                 )
             }
         }
-        // Counters and actions on their own line, pinned to the trailing edge and wrapping there:
-        // four actions plus the count chip never fit beside the title at 500dp, and a wrapped action
-        // is still reachable while a clipped one is not.
+        // Wrapped, not clipped: four actions plus the count chip do not fit beside the title at 500dp.
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             CountChip(if (query.isBlank()) "$total 条" else "$shown / $total 条")
-            // Only the read-only page needs a reload button: on the editable ones the workspace
-            // header reloads without discarding edits, and the undo button below discards them.
+            // Only the read-only page needs reload: on editable pages the header reloads and undo discards edits.
             if (table == null) {
                 HoverHint("重新读取项目文件（放弃未保存的修改）") {
                     IconButton(
@@ -314,10 +295,6 @@ private fun CountChip(text: String) {
     }
 }
 
-/**
- * A row of the list. When the entry can be edited the row is tappable and wrapped in a swipe box
- * that removes it, which is the Material treatment for "edit this row" and "throw this row away".
- */
 @Composable
 private fun TextEntryRow(
     entry: ProjectTextEntry,
@@ -334,7 +311,7 @@ private fun TextEntryRow(
     SwipeToDismissBox(
         state = rememberSwipeToDismissBoxState(),
         modifier = modifier,
-        // Only the end-to-start direction is enabled, so settling anywhere dismissed means deleted.
+        // Only the end-to-start direction is enabled, so settling anywhere means deleted.
         enableDismissFromStartToEnd = false,
         onDismiss = { value -> if (value == SwipeToDismissBoxValue.EndToStart) onDelete() },
         backgroundContent = {
@@ -354,8 +331,7 @@ private fun TextEntryRow(
             }
         },
     ) {
-        // The modifier stays on the swipe box; applying it again inside would double the item's
-        // placement animation.
+        // The modifier stays on the swipe box; applying it again inside would double the placement animation.
         TextEntryRowContent(entry, file, canEdit = true, onEdit = onEdit)
     }
 }
@@ -369,13 +345,11 @@ private fun TextEntryRowContent(
     modifier: Modifier = Modifier,
 ) {
     val translated = entry.target != null
-    // A `null` translation is only an unfinished state in the missing pool; in the mapping it is a
-    // deliberate "keep the original", so the row must not read as an error there.
+    // A null translation is unfinished in the missing pool but a deliberate "keep the original" in the mapping.
     val keepOriginal = !translated && file == ProjectTextFile.Mappings
     ListItem(
         modifier = modifier.clickable(enabled = canEdit, onClick = onEdit),
-        // Opaque on purpose: the swipe background lives behind the row, so a transparent row would
-        // tint every swipeable entry with the delete colour.
+        // Opaque on purpose: a transparent row would tint every swipeable entry with the delete colour.
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         leadingContent = {
             Icon(
@@ -417,7 +391,6 @@ private fun TextEntryRowContent(
     )
 }
 
-/** Add / change dialog for one table entry. Returns an error message to show, or `null`. */
 @Composable
 private fun EntryDialog(
     file: ProjectTextFile,
@@ -429,7 +402,7 @@ private fun EntryDialog(
     var target by remember { mutableStateOf(edit.target) }
     var error by remember { mutableStateOf<String?>(null) }
     val adding = edit.previousSource == null
-    // Terms always carry a translation; a mapping entry without one is a valid "not translated yet".
+    // Terms always carry a translation; a mapping entry without one is validly "not translated yet".
     val targetRequired = file == ProjectTextFile.Terms
 
     AlertDialog(
@@ -543,7 +516,6 @@ private fun EmptyTextList(file: ProjectTextFile, editable: Boolean) {
     }
 }
 
-/** Entries whose source or translation contains [query], case-insensitively. */
 private fun filterEntries(entries: List<ProjectTextEntry>, query: String): List<ProjectTextEntry> {
     val needle = query.trim()
     if (needle.isEmpty()) return entries

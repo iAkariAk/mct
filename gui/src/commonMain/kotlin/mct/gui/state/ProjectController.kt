@@ -16,14 +16,7 @@ import mct.gui.platform.revealInFileExplorer
 import mct.gui.services.*
 import mct.gui.util.*
 
-/**
- * The project workflow as a state holder: which projects were opened before, which one is open now,
- * which page of the function area is shown, and the project files behind those pages.
- *
- * Project commands themselves live in `mct.gui.services`, which runs the CLI in process, and every
- * project file is read and written in the CLI's own format through the CLI's own types. Nothing
- * about `mct project` is re-implemented here.
- */
+/** Project workflow state; commands run in process through `mct.gui.services`, so `mct project` is not re-implemented here. */
 class ProjectController(
     private val env: Env,
     private val scope: CoroutineScope,
@@ -41,7 +34,6 @@ class ProjectController(
     var section by mutableStateOf(ProjectSection.Dashboard)
         private set
 
-    /** `mct.toml` editor of the open project. */
     var editor by mutableStateOf<ProjectConfigEditor?>(null)
         private set
 
@@ -58,20 +50,13 @@ class ProjectController(
     var dataError by mutableStateOf<String?>(null)
         private set
 
-    /** The action currently running; the action bar collapses to this entry's cancel button. */
     var runningAction by mutableStateOf<ProjectAction?>(null)
         private set
 
-    /**
-     * True while a `mct project` command is running.
-     *
-     * Such a run rewrites `mct.toml`, `mappings.json` and `terms.json` when it ends, so anything
-     * saved meanwhile is lost; the pages disable their editing affordances on this flag.
-     */
+    /** A `mct project` run rewrites `mct.toml`, `mappings.json` and `terms.json` at the end, so pages disable edits meanwhile. */
     val isCommandRunning: Boolean
         get() = runningAction != null
 
-    // ── new-project dialog ──────────────────────────────────────
     var initForm by mutableStateOf(ProjectInitForm())
         private set
 
@@ -91,17 +76,12 @@ class ProjectController(
         scope.launch { loadHistory() }
     }
 
-    // ── history ─────────────────────────────────────────────────
     private suspend fun loadHistory() {
         val stored = withContext(ioDispatcher) { projectHistorySetting.load() }
         history = stored.entries.sortedByDescending { it.lastOpenedAt }
     }
 
-    /**
-     * Serialises history writes, and drops a snapshot that a newer one has already superseded: two
-     * `scope.launch`es can reach the mutex out of order, and an older snapshot landing last would
-     * reorder (or lose) the most recently opened project.
-     */
+    /** Serialises history writes and drops superseded snapshots, which would otherwise reorder the most recent project. */
     private val historyWrites = Mutex()
     private var historyGeneration = 0L
     private var historyWrittenGeneration = 0L
@@ -118,19 +98,14 @@ class ProjectController(
         }
     }
 
-    /** Move [entry] to the front of the history under its current timestamp. */
     private fun record(entry: ProjectHistoryEntry) {
         history = listOf(entry) + history.filterNot { it.directory == entry.directory }
         persistHistory()
     }
 
-    /**
-     * Open [entry]; [knownConfig] avoids reading `mct.toml` twice when the caller already read it
-     * (the import flow needs the name from the file before it can open the project).
-     */
+    /** [knownConfig] avoids a second `mct.toml` read when the caller already has it. */
     fun open(entry: ProjectHistoryEntry, knownConfig: ProjectConfig? = null) {
-        // A running command belongs to the project it was started for, so switching projects ends it
-        // instead of leaving its cancel button on another project's bar.
+        // A running command belongs to its project, so switching projects ends it rather than leaving its cancel button elsewhere.
         stopRunningAction()
         val target = entry.copy(lastOpenedAt = nowMillis())
         opened = target
@@ -146,8 +121,7 @@ class ProjectController(
 
     fun close() {
         stopRunningAction()
-        // A load still in flight belongs to the project being closed; without the bump it would
-        // land its tables, `missing` and `dataError` on a controller that is no longer showing it.
+        // A load still in flight belongs to the closed project; the bump stops it landing its tables on the next one.
         ++loadGeneration
         opened = null
         section = ProjectSection.Dashboard
@@ -171,10 +145,7 @@ class ProjectController(
         if (opened?.directory == entry.directory) close()
     }
 
-    /**
-     * Adopt a project that already exists on disk. The name shown comes from its own `mct.toml`,
-     * and a directory without one is rejected instead of being remembered as a broken project.
-     */
+    /** Adopts an existing project; a directory without a readable `mct.toml` is rejected, not remembered. */
     fun importProject(directory: String) {
         scope.launch {
             val read = runCatching { with(env) { readProjectConfig(directory) } }
@@ -206,19 +177,7 @@ class ProjectController(
         if (target != ProjectSection.Dashboard && dataError != null && !isDataLoading) refreshData()
     }
 
-    // ── project data ────────────────────────────────────────────
-    /**
-     * Reload `mct.toml` and the three text files of the open project.
-     *
-     * All of them come from one pass so the pages and the function cards agree, and so the tables
-     * are located with the paths of the configuration that was just read.
-     *
-     * With [preserveEdits] (the default) a file the user has edited but not saved keeps its working
-     * copy: saving the configuration would otherwise throw away unsaved mapping edits. The reload
-     * buttons pass `false`, which is the explicit "放弃未保存的修改" action.
-     *
-     * [knownConfig] is for callers that just read the file themselves.
-     */
+    /** One pass so pages agree, locating tables with [knownConfig] or a fresh read; [preserveEdits] keeps unsaved working copies. */
     fun refreshData(preserveEdits: Boolean = true, knownConfig: ProjectConfig? = null) {
         val target = opened ?: return
         val generation = ++loadGeneration
@@ -236,8 +195,7 @@ class ProjectController(
                 return@launch
             }
 
-            // The three tables are independent files; reading them one after another made a large
-            // mapping file delay the term and missing lists behind it for no reason.
+            // The three tables are independent files; reading sequentially made a large mapping file delay the others.
             val readTables = runCatching {
                 with(env) {
                     coroutineScope {
@@ -257,8 +215,7 @@ class ProjectController(
             }
             if (generation != loadGeneration) return@launch
 
-            // The configuration file itself is fine even when a table fails to load, so it still
-            // replaces the editor; only the tables keep their previous contents in that case.
+            // A table failure must not discard the config: it still replaces the editor, while the tables keep prior contents.
             val current = editor
             if (!preserveEdits || current?.isDirty != true) current?.applyLoaded(config)
             readTables.fold(
@@ -284,7 +241,6 @@ class ProjectController(
         val missing: List<ProjectTextEntry>,
     )
 
-    /** Entries of one text file, as the pages render them. */
     fun entriesOf(file: ProjectTextFile): List<ProjectTextEntry> = when (file) {
         ProjectTextFile.Mappings -> mappings.entries
         ProjectTextFile.Terms -> terms.entries
@@ -301,15 +257,12 @@ class ProjectController(
     /** The CLI refuses to run with a blank token or with the placeholder its default config carries. */
     private fun String.isAiTokenUnset(): Boolean = isBlank() || this == AIConfig.Default.token
 
-    /** The path of one text file, as configured in `mct.toml` (or the CLI's default). */
     fun pathOf(file: ProjectTextFile): String = when (file) {
         ProjectTextFile.Mappings -> editor?.mappings?.value ?: file.defaultPath
         ProjectTextFile.Terms -> editor?.terms?.value ?: file.defaultPath
         ProjectTextFile.Missing -> PROJECT_MISSING_FILE
     }
 
-    // ── saving ──────────────────────────────────────────────────
-    /** Save the editor back to `mct.toml`, then reread everything the file points at. */
     fun saveConfig() {
         val current = editor ?: return
         if (refuseWhileCommandRuns("保存项目配置")) return
@@ -325,13 +278,10 @@ class ProjectController(
         }
     }
 
-    /** Save one text table. */
     fun saveTable(file: ProjectTextFile) {
         val table = editorOf(file) ?: return
         if (refuseWhileCommandRuns("保存${file.title}")) return
-        // The rows were read from `loadedPath`, but the path they would be written to comes from the
-        // live editor — which may hold an unsaved change of that field. Writing the old rows to the
-        // new file would replace a table the user never opened.
+        // Rows came from `loadedPath`, but the live path field may have been edited to a file the user never opened.
         val loadedFrom = table.loadedPath
         val configured = pathOf(file)
         if (loadedFrom != null && loadedFrom != configured) {
@@ -351,13 +301,7 @@ class ProjectController(
         }
     }
 
-    /**
-     * Whether an editing action must be refused because a `mct project` command is running.
-     *
-     * The CLI rewrites `mct.toml`, `mappings.json` and `terms.json` at the end of a run, so anything
-     * saved meanwhile is silently replaced by the run's version; reporting why is better than
-     * accepting a write that disappears. Returns `true` when [what] was refused.
-     */
+    /** The CLI rewrites the project files when the command ends, silently replacing any write accepted meanwhile. */
     private fun refuseWhileCommandRuns(what: String): Boolean {
         val running = runningAction ?: return false
         scope.launch {
@@ -367,8 +311,7 @@ class ProjectController(
     }
 
     private suspend fun writeTable(file: ProjectTextFile, entries: List<ProjectTextEntry>) {
-        // Throwing rather than returning quietly: a save that wrote nothing must not be reported as
-        // "saved".
+        // Throw rather than return quietly: a save that wrote nothing must not be reported as saved.
         val directory = requireNotNull(opened) { "项目已关闭" }.directory
         val config = requireNotNull(editor) { "项目已关闭" }
         val pretty = config.prettyJson.value
@@ -385,10 +328,7 @@ class ProjectController(
         }
     }
 
-    /**
-     * Write every edited file before a command runs, so the CLI acts on what is on screen rather
-     * than on the last saved state. Returns false when something could not be written.
-     */
+    /** Writes every edited file before a command runs, so the CLI acts on what is on screen; false if any write failed. */
     private suspend fun flushEditors(): Boolean {
         var ok = true
         editor?.takeIf { it.isDirty }?.save()?.onFailure {
@@ -405,14 +345,7 @@ class ProjectController(
         return ok
     }
 
-    // ── commands ────────────────────────────────────────────────
-    /**
-     * Run one `mct project` subcommand for the open project, then reload the data pages: every
-     * command can rewrite the mapping file, and `update` rewrites the missing pool.
-     *
-     * The command runs through [OperationRunner], so the action bar can turn into its cancel button
-     * for as long as it lasts.
-     */
+    /** Runs one subcommand then reloads: every command can rewrite mappings and `update` rewrites the missing pool. */
     fun run(action: ProjectAction) {
         val directory = opened?.directory ?: return
         preflight(action)?.let { problem ->
@@ -447,20 +380,13 @@ class ProjectController(
 
     fun cancel() = operations.cancel()
 
-    /**
-     * The first reason [action] cannot run, or `null` when it can.
-     *
-     * The CLI reports most failures by printing and returning normally, which the GUI cannot tell
-     * apart from success — so the prerequisites are checked here instead, and the user gets a
-     * sentence they can act on rather than a button that seems to do nothing.
-     */
+    /** First reason [action] cannot run, or `null`; the CLI reports most failures by printing and returning normally. */
     fun preflight(action: ProjectAction): String? {
         val directory = opened?.directory ?: return null
         val config = editor ?: return null
         val extracted = cachedExtractions(directory).isNotEmpty()
         return when {
-            // `project preprocessing` reads `src/` and nothing else, so it is the one action that
-            // does not need an extraction cache.
+            // `project preprocessing` reads `src/` and nothing else, so it needs no extraction cache.
             action == ProjectAction.Preprocessing ->
                 if (isRegularFile(joinPath(joinPath(directory, "src"), "level.dat"))) {
                     null
@@ -474,9 +400,7 @@ class ProjectController(
             action == ProjectAction.Build || action == ProjectAction.Patch ->
                 if (mappings.entries.isEmpty()) "还没有映射：请先运行「翻译」或手动添加" else null
 
-            // `project term` reads `missing.json` itself, so an empty pool means there is nothing
-            // to do. `project translate` works from the cached pool instead, so an empty (or stale)
-            // missing list must not block it.
+            // `project term` reads `missing.json` itself, while `project translate` uses the cache, so an empty pool must not block the latter.
             action == ProjectAction.Term && missing.isEmpty() ->
                 "没有待翻译的文本：映射已经覆盖了全部提取结果，或先运行「更新」"
 
@@ -495,7 +419,6 @@ class ProjectController(
     private fun cachedExtractions(directory: String): List<String> =
         listJsonFiles(joinPath(directory, "cache"))
 
-    // ── new project ─────────────────────────────────────────────
     fun showInitDialog() {
         initError = null
         isInitDialogVisible = true
@@ -510,7 +433,6 @@ class ProjectController(
         initForm = transform(initForm)
     }
 
-    /** Create the project through `mct project init`, then open it. */
     fun initialise() {
         val form = initForm
         val error = when {
@@ -534,14 +456,7 @@ class ProjectController(
         }
     }
 
-    // ── paths ───────────────────────────────────────────────────
-    /**
-     * Show [path] in the file manager.
-     *
-     * Most of a project is created by the CLI, so the interesting paths often do not exist yet;
-     * handing a missing path to the file manager opens some unrelated default folder. The closest
-     * existing ancestor is revealed instead, with a note saying which one it was.
-     */
+    /** Missing paths open an unrelated folder, so the closest existing ancestor is revealed with a note naming it. */
     fun revealPath(path: String) {
         if (path.isBlank()) return
         val target = absolutePathOf(path)

@@ -26,43 +26,30 @@ import mct.gui.platform.revealInFileExplorer
 import mct.gui.platform.shellBottomInsetPadding
 import mct.gui.services.*
 
-// `App` and `AppContent`: the whole application shell, shared by the desktop window and the Android activity.
-// The platform entry points that host it live in `desktopMain/Main.kt` and `androidMain/GuiAndroidApp.kt`.
-
-// ── Application shell ─────────────────────────────────────────
-
 @Composable
 fun App(vm: AppViewModel, modifier: Modifier = Modifier) {
-    // The padding goes inside the shell's own box, not on the host's container: the navigation area
-    // is part of the shell, so the platform's bottom inset has to be reserved within it — see
-    // `shellBottomInsetPadding`.
+    // Padding must sit inside the shell: its navigation area is part of it, so the bottom inset applies within.
     val rootModifier = remember { Modifier.fillMaxSize().padding(16.dp) }
 
     DisposableEffect(Unit) { onDispose { vm.dispose() } }
 
-    // 1. Load persisted settings on startup
     LaunchedEffect(Unit) { vm.settings.load() }
 
-    // Reading a field of `state` would subscribe this whole composable to the entire
-    // TranslateState, so every keystroke in any translate field would recompose the app
-    // shell. Derived values keep the subscription narrow.
+    // Reading `state` fields directly would subscribe this composable to all of TranslateState; derive to narrow it.
     val apiUrl by remember { derivedStateOf { vm.translation.state.apiUrl } }
     val apiToken by remember { derivedStateOf { vm.translation.state.apiToken } }
     val model by remember { derivedStateOf { vm.translation.state.model } }
 
-    // 2. Probe API when URL or token changes
     LaunchedEffect(apiUrl, apiToken) {
         // Avoid opening a client and listing models for every keystroke.
         delay(500)
         vm.translation.setupApiClient()
     }
 
-    // 3. Re-create ChatCompletionCall when model / options change
     LaunchedEffect(model, GuiSettings.useStreamApi, GuiSettings.temperature) {
         vm.translation.setupChatCompletion()
     }
 
-    // 4. Debounced auto-save: write settings 3 seconds after editing stops
     LaunchedEffect(Unit) { vm.settings.autoSave() }
 
     // Stable identity: the console memoises each rendered line on these callbacks.
@@ -76,8 +63,7 @@ fun App(vm: AppViewModel, modifier: Modifier = Modifier) {
     }
 
     Box(modifier = modifier.then(rootModifier)) {
-        // The shell lays out the page and the console, so this is the only split pane in the tree;
-        // wrapping it in a second one here would show the page twice.
+        // The shell already lays out page and console, so it is the tree's only split pane; wrapping it again would show the page twice.
         Box(Modifier.padding(shellBottomInsetPadding())) {
             AppShell(
                 selectedTab = vm.selectedTab,
@@ -122,10 +108,6 @@ fun App(vm: AppViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The tab content: the project workflow's own full-height card, or the shared card the other tabs
- * scroll inside.
- */
 @Composable
 private fun AppContent(vm: AppViewModel) {
     val tabScrollStates = remember {
@@ -158,8 +140,7 @@ private fun AppContent(vm: AppViewModel) {
         },
         label = "tab-content",
     ) { tab ->
-        // The project workflow and the toolbox bring their own function area: both carry large cards
-        // and their own scrolling, so they sit outside the shared surface and scroll column.
+        // Project and toolbox own their function area and scrolling, so they bypass the shared surface and scroll column.
         if (tab == Tab.Project) {
             ProjectNavigationHost(
                 controller = vm.project,
@@ -182,9 +163,7 @@ private fun AppContent(vm: AppViewModel) {
                                         state.noBuiltin,
                                         state.pointerInput,
                                     )
-                                    // Read the state at write time: the panel stays usable while the
-                                    // run lasts, so writing the pre-run snapshot back would revert
-                                    // edits the user has made since.
+                                    // Read state at write time: the panel stays usable during the run, so writing back the pre-run snapshot would revert edits.
                                     vm.toolboxState = vm.toolboxState.copy(pointerResult = result.toString())
                                 }
 
@@ -193,15 +172,11 @@ private fun AppContent(vm: AppViewModel) {
                                     vm.toolboxState = vm.toolboxState.copy(patternResult = dump)
                                 }
 
-                                // The preview's page derives its content from the field, so the run
-                                // button is not offered for it at all.
+                                // Preview derives its content from the field, so its branch is intentionally a no-op.
                                 ToolboxOperation.ComponentPreview -> Unit
 
-                                // The conversion is the CLI's; the GUI only collects its options and
-                                // runs it in process.
                                 ToolboxOperation.Convert -> convertFormats(state.convert)
-                                // Only the load goes through this dispatch; the page's export and
-                                // overwrite buttons belong to the held map, not to a one-shot form.
+                                // Only the load goes through this dispatch; the page's export/overwrite buttons act on the held map, not a one-shot form.
                                 ToolboxOperation.MapFile -> vm.mapTool.load(state.map.input)
                                 ToolboxOperation.ExportSnbt -> runExportSnbt(
                                     state.exportInput,

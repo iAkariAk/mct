@@ -1,20 +1,9 @@
 package mct.gui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -29,13 +18,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 
-/**
- * Desktop window chrome: the shared title row inside a draggable area, plus the three window
- * operations the platform offers.
- *
- * Android has no counterpart for the controls and its bar is not draggable, so both stay in
- * `desktopMain` and the Android bar composes [AppTitleBar] directly.
- */
+/** Desktop window chrome: the shared title row in a draggable area plus window controls, which stay in `desktopMain`. */
 @Composable
 fun FrameWindowScope.WindowTitleBar(
     windowState: WindowState,
@@ -50,8 +33,7 @@ fun FrameWindowScope.WindowTitleBar(
 ) {
     val isMax = windowState.placement == WindowPlacement.Maximized
     val motionScheme = MaterialTheme.motionScheme
-    // The frame styles are restored by `applyNativeWindowFrame` on Windows, so the platform
-    // animates this transition; where that is unavailable it is a plain, unanimated switch.
+    // `applyNativeWindowFrame` restores the frame styles on Windows so the platform animates this switch; elsewhere it is instant.
     val toggleMax = {
         windowState.placement = if (isMax) WindowPlacement.Floating else WindowPlacement.Maximized
     }
@@ -99,8 +81,7 @@ fun FrameWindowScope.WindowTitleBar(
                 }
             }
         }
-        // Gate the ambient animation on the window being visible: otherwise it keeps
-        // a 60fps transition alive while the app is minimized.
+        // Gate the ambient animation on visibility, or it keeps a 60fps transition alive while minimized.
         AppTitleBarAccent(rainbowAccent && !windowState.isMinimized)
     }
 }

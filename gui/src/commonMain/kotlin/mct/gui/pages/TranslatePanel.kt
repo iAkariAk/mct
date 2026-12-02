@@ -41,8 +41,7 @@ fun TranslatePanel(
     var showToken by remember { mutableStateOf(false) }
     var showApiToken by remember { mutableStateOf(false) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
-    // Read the latest state at invocation time so every field callback below keeps a stable
-    // identity: a captured `state` would be invalidated by any edit, recomposing the whole panel.
+    // Read the latest state at invocation time so every field callback below keeps a stable identity: a captured `state` would be invalidated by any edit, recomposing the whole panel.
     val currentState by rememberUpdatedState(state)
     val api = state.api
     val updateApi: ((ApiTranslateState) -> ApiTranslateState) -> Unit = { transform ->
@@ -74,8 +73,7 @@ fun TranslatePanel(
     val readyToRun = state.input.isNotBlank() && state.output.isNotBlank() &&
             state.mappingOutput.isNotBlank() && dataVersionValid &&
             when (state.engine) {
-                // The term table is an AI-side artifact: the API engine neither reads nor writes it,
-                // so demanding that path there only blocks a run that would have succeeded.
+                // The term table is an AI-side artifact: the API engine neither reads nor writes it, so demanding that path there only blocks a run that would have succeeded.
                 TranslationEngine.Ai -> state.model.isNotBlank() && state.apiToken.isNotBlank() &&
                     state.termOutput.isNotBlank()
 
@@ -153,9 +151,7 @@ fun TranslatePanel(
                         value = state.model,
                         onValueChange = { onStateChange(currentState.copy(model = it)) },
                         label = { Text("模型名称") },
-                        // Editable exactly when there is no probed list to pick from: a provider whose
-                        // /models endpoint fails would otherwise leave this field read-only with no
-                        // dropdown at all, i.e. no way to name the model the provider expects.
+                        // Editable exactly when there is no probed list: a provider whose /models endpoint fails would otherwise leave no way to name the model it expects.
                         readOnly = state.availableModels.isNotEmpty(),
                         placeholder = { Text("例如 gpt-4o, gpt-4o-mini, deepseek-v4-pro...") },
                         trailingIcon = if (state.availableModels.isNotEmpty()) {
@@ -290,8 +286,7 @@ fun TranslatePanel(
             onValueChange = { onStateChange(currentState.copy(cachesPath = it)) },
             onBrowse = { cachesPicker.launch() },
         )
-        // Mirrors `mct kit ai translate --data-version`: the check can only warn about quoting a
-        // literal once it knows which version the source world is from.
+        // Mirrors `mct kit ai translate --data-version`: the check can only warn about quoting a literal once it knows which version the source world is from.
         ConfigTextField(
             value = state.dataVersion,
             onValueChange = { onStateChange(currentState.copy(dataVersion = it)) },
@@ -360,13 +355,7 @@ fun TranslatePanel(
     }
 }
 
-/**
- * Progress readout for a running translation.
- *
- * Progress ticks arrive many times per second, so [progress] / [status] are read here
- * rather than passed as values: a value parameter would re-execute the whole panel on
- * every tick, while a read in this scope invalidates only this card.
- */
+/** Progress ticks arrive many times per second: reading [progress] / [status] here rather than passing values invalidates only this card instead of re-executing the whole panel. */
 @Composable
 private fun TranslationProgressCard(
     isRunning: Boolean,
@@ -375,8 +364,7 @@ private fun TranslationProgressCard(
     modifier: Modifier = Modifier,
 ) {
     val motionScheme = MaterialTheme.motionScheme
-    // Material recommends its own spec for animating a wavy indicator's progress: it keeps the
-    // wave continuous instead of letting it snap between ticks.
+    // Material's own spec keeps the wave continuous instead of letting it snap between ticks.
     val animatedProgress = animateFloatAsState(
         targetValue = progress().coerceIn(0f, 1f),
         animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
@@ -411,8 +399,6 @@ private fun TranslationProgressCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                // M3 Expressive wavy progress indicator. It supplies its own container height,
-                // track, gap and stop indicator, and exposes progress to accessibility services.
                 LinearWavyProgressIndicator(
                     progress = { animatedProgress.value },
                     modifier = Modifier.fillMaxWidth(),

@@ -1,36 +1,21 @@
 package mct.gui.platform
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpRequestRetry
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
+import io.ktor.client.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import okio.FileSystem
-import okio.Path
+import okio.*
 import okio.Path.Companion.toPath
-import okio.buffer
-import okio.openZip
-import okio.use
 
-/**
- * The platform seams both JVM targets share. `desktopMain` and `androidMain` each add the handful
- * of declarations whose implementation genuinely differs (see `Platform.desktop.kt` /
- * `Platform.android.kt`); everything here is byte-for-byte the same on both, and Android runs the
- * same `java.*` APIs the desktop does.
- */
+/** Seams shared by both JVM targets; `desktopMain`/`androidMain` add only the differing declarations. */
 
 actual val platformFileSystem: FileSystem get() = FileSystem.SYSTEM
 actual val ioDispatcher: CoroutineDispatcher get() = Dispatchers.IO
 
-/**
- * The language-file download client: JSON decoding, matching timeouts, and a bounded retry so a
- * flaky CDN response does not fail the whole download. The CIOfollows the policy the download
- * already had when its call site built the client inline.
- */
+/** Bounded retry so a flaky CDN response does not fail the whole language-file download. */
 actual fun createDownloadClient(): HttpClient = HttpClient(CIO) {
     install(ContentNegotiation) { json() }
     install(HttpTimeout) {
@@ -44,12 +29,7 @@ actual fun createDownloadClient(): HttpClient = HttpClient(CIO) {
     }
 }
 
-/**
- * Copy one entry out of a zip.
- *
- * `okio.openZip` lives in okio's `zlibMain`, not in its common metadata, so this cannot be written
- * in commonMain even though both JVM targets have it.
- */
+/** `okio.openZip` is in okio's `zlibMain`, not common metadata, so this cannot live in commonMain. */
 actual fun copyZipEntry(zipPath: Path, entryName: String, target: Path) {
     platformFileSystem.openZip(zipPath).use { zip ->
         zip.source(entryName.toPath()).buffer().use { source ->

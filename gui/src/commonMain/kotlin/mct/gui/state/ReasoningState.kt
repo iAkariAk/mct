@@ -15,27 +15,14 @@ import mct.gui.util.nowMillis
 private const val BATCH_WINDOW_MILLIS = 32L
 private const val MAX_BATCH_SIZE = 512
 
-/** Publishes at most this often per request while streaming. */
 private const val PUBLISH_INTERVAL_MILLIS = 250L
-
-/** ...or as soon as this many characters accumulated since the last publish. */
 private const val PUBLISH_CHAR_THRESHOLD = 4_096
 
-/**
- * Streaming reasoning output of in-flight requests, keyed by request id.
- *
- * [accept] may be called from any thread; [collect] applies queued updates in batches.
- *
- * Accumulation happens in a [StringBuilder] per request and only reaches observable
- * state in [contents] while the sheet is [visible]: streaming would otherwise copy the
- * whole text and write snapshot state on every batch, and re-laying out the growing
- * text is the expensive part. Opening the sheet publishes what accumulated meanwhile.
- */
+/** Streaming reasoning per request id: [accept] is thread-safe, [collect] batches, and text reaches [contents] only while [visible]. */
 class ReasoningState {
     /** Published text per request id; only maintained while [visible]. */
     val contents = mutableStateMapOf<Int, String>()
 
-    /** Whether each request is still streaming; only maintained while [visible]. */
     val active = mutableStateMapOf<Int, Boolean>()
 
     private val builders = LinkedHashMap<Int, StringBuilder>()
@@ -45,7 +32,6 @@ class ReasoningState {
 
     private var opened by mutableStateOf(false)
 
-    /** Whether the reasoning sheet is open. Opening publishes accumulated text. */
     var visible: Boolean
         get() = opened
         set(value) {
@@ -60,7 +46,6 @@ class ReasoningState {
         queue.trySend(update)
     }
 
-    /** Forget all buffered reasoning, e.g. when the user clears the sheet. */
     fun clear() {
         builders.clear()
         terminated.clear()
@@ -69,7 +54,6 @@ class ReasoningState {
         clearPublished()
     }
 
-    /** Drain the queue into [contents] / [active] until cancelled. */
     suspend fun collect() {
         val batch = ArrayList<AiSign.Reasoning>(MAX_BATCH_SIZE)
         while (currentCoroutineContext().isActive) {
@@ -84,10 +68,7 @@ class ReasoningState {
         }
     }
 
-    /**
-     * Streaming responses deliver deltas, so they are appended; one-shot responses
-     * deliver the whole text every time, so they replace.
-     */
+    /** Streaming responses deliver deltas that append; one-shot responses resend the whole text and replace. */
     private fun apply(batch: List<AiSign.Reasoning>) {
         val touched = LinkedHashSet<Int>()
         batch.forEach { update ->
@@ -107,8 +88,7 @@ class ReasoningState {
     }
 
     private fun publish(id: Int, force: Boolean = false) {
-        // A finished request must be published immediately; while streaming, throttle so the
-        // growing text is not copied into snapshot state on every 32 ms batch.
+        // Publish immediately on finish; otherwise throttle so growing text is not copied into snapshot state every 32 ms.
         val finished = terminated[id] == true
         val length = builders[id]?.length ?: 0
         if (!force) {

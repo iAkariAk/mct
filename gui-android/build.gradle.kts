@@ -1,6 +1,5 @@
 plugins {
-    // AGP's built-in Kotlin: applying `org.jetbrains.kotlin.android` as well would fail, because the
-    // `kotlin` extension is already registered by AGP 9.
+    // AGP 9 registers the `kotlin` extension; applying `org.jetbrains.kotlin.android` too would fail.
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
 }
@@ -11,7 +10,6 @@ android {
 
     defaultConfig {
         applicationId = "io.github.iakariak.mct"
-        // Matches `:gui`'s Android target; see the note there.
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -23,28 +21,23 @@ android {
     }
 
     compileOptions {
-        // `:gui`'s Android target is desugared too, but L8 runs at app dex time, so the app module
-        // is the site that actually has to enable it and carry the runtime.
+        // L8 runs at app dex time, so the app module carries the desugared runtime.
         isCoreLibraryDesugaringEnabled = true
-        // Kept equal to the Kotlin level below: the shared Compose code is compiled at JVM 25, and
-        // the compiler refuses to inline it into anything lower. D8 accepts that class-file version.
+        // Must match the Kotlin level: shared Compose code compiled at JVM 25 cannot inline lower.
         sourceCompatibility = JavaVersion.toVersion(25)
         targetCompatibility = JavaVersion.toVersion(25)
     }
 
     buildTypes {
         release {
-            // Shrinking and obfuscation mirror the desktop release (`gui`'s `buildTypes.release`),
-            // whose rules this module's `proguard-rules.pro` is modelled on.
+            // Mirrors the desktop release rules.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 file("proguard-rules.pro"),
             )
-            // Signed with the debug key on purpose: this APK is distributed by sideloading from CI,
-            // not through a store, so there is no release keychain to protect. A real signing config
-            // replaces this when one exists.
+            // Debug key on purpose: the APK is sideloaded from CI, not distributed through a store.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -52,8 +45,6 @@ android {
 
 kotlin {
     compilerOptions {
-        // Same level as the toolchain and as `:gui`'s Android target, so the shared Compose code it
-        // calls can be inlined.
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
     }
 }

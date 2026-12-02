@@ -15,7 +15,6 @@ import mct.LoggerLevel
 import mct.gui.model.LogEntry
 import mct.gui.util.PathLink
 
-/** Badge and message colors of one log level. */
 @Immutable
 data class ConsoleLevelColors(
     val badge: Color,
@@ -25,17 +24,14 @@ data class ConsoleLevelColors(
     val matched: Color,
 )
 
-/** Everything a console line takes from the active color scheme. */
 @Immutable
 data class ConsoleColors(
     val info: ConsoleLevelColors,
     val warning: ConsoleLevelColors,
     val error: ConsoleLevelColors,
     val debug: ConsoleLevelColors,
-    /** Color of banner lines that carry no level. */
     val plain: Color,
     val link: TextLinkStyles,
-    /** Tint behind a match that is not the focused one. */
     val matchBackground: Color,
     val currentMatchBackground: Color,
     val currentMatchForeground: Color,
@@ -48,24 +44,13 @@ data class ConsoleColors(
     }
 }
 
-/**
- * Console palette derived from the active scheme, so light and dark themes both stay readable.
- *
- * Levels use the Material accent/`on`-accent role pairs (contrast-checked per scheme) instead of
- * the dark-only literals this replaces. Matches are a translucent tint of the accent, which leaves
- * the level color of the matched text legible; the focused match swaps in the accent itself.
- */
 @Composable
 fun rememberConsoleColors(): ConsoleColors {
     val scheme = MaterialTheme.colorScheme
     return remember(scheme) { consoleColors(scheme) }
 }
 
-/**
- * How far a matched color is pulled toward the surface text color. A saturated level color (error
- * red, warning amber) loses legibility once the accent tint sits behind it; mixing the foreground
- * keeps the hue recognisable while restoring contrast.
- */
+/** How far a matched color is pulled toward onSurface: a saturated level color loses legibility behind the accent tint. */
 private const val MATCH_FOREGROUND_MIX = 0.45f
 
 private fun consoleColors(scheme: ColorScheme) = ConsoleColors(
@@ -91,12 +76,7 @@ private fun ColorScheme.levelColors(badge: Color, onBadge: Color, message: Color
     matched = lerp(message, onSurface, MATCH_FOREGROUND_MIX),
 )
 
-/**
- * Renders one console line: level badge, message, find-bar highlights and clickable paths.
- *
- * [hits] are the ranges matched inside [LogEntry.message] and [currentHit] is the focused one;
- * both are message-relative, the badge prefix is accounted for here.
- */
+/** Renders one console line; [hits] and [currentHit] are message-relative, with the badge prefix accounted for here. */
 fun consoleLine(
     entry: LogEntry,
     colors: ConsoleColors,

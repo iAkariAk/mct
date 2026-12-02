@@ -24,13 +24,7 @@ import mct.gui.model.ToolboxOperation
 import mct.gui.model.ToolboxState
 import mct.gui.state.MapToolController
 
-/**
- * The toolbox: a catalogue of every file-to-file utility, and the page of the one that is open.
- *
- * The catalogue and the tool pages are the shared function area, so opening a tool switches the
- * area instead of covering it — the same interaction the project workspace uses for its sections.
- * The open tool is part of [ToolboxState], so switching tabs and coming back returns to it.
- */
+/** Opening a tool switches the shared function area instead of covering it; the open tool lives in [ToolboxState], so switching tabs and coming back returns to it. */
 @Composable
 fun ToolboxPanel(
     state: ToolboxState,
@@ -38,10 +32,7 @@ fun ToolboxPanel(
     isRunning: Boolean,
     onRunOperation: (ToolboxOperation) -> Unit,
     onCancelOperation: () -> Unit,
-    /**
-     * The map tool's decoded map. Held by the view model rather than this panel: the preview has to
-     * survive the page being left, and it is drawn from that map's colors.
-     */
+    /** Held by the view model so the preview survives leaving the page; drawn from the map's colors. */
     mapController: MapToolController,
     modifier: Modifier = Modifier,
 ) {
@@ -65,7 +56,6 @@ fun ToolboxPanel(
     )
 }
 
-/** One tool as the catalogue describes it: its page title comes from the operation itself. */
 private data class ToolSpec(
     val operation: ToolboxOperation,
     val supporting: String,
@@ -96,10 +86,7 @@ private fun ToolSpec.card(accent: FunctionAccent) = FunctionCardSpec(
     accent = accent,
 )
 
-/**
- * The toolbox's sections. Hoisted to file level: building these lists in composition would hand the
- * grid a new `List` instance on every recomposition, so the card subtree could never skip.
- */
+/** Hoisted to file level: building these lists in composition would hand the grid a new `List` instance on every recomposition, so the card subtree could never skip. */
 internal val ToolboxGroups: List<FunctionGroupSpec<ToolboxOperation>> = listOf(
     toolboxGroup(
         title = "文本与翻译",
@@ -150,11 +137,7 @@ internal val ToolboxGroups: List<FunctionGroupSpec<ToolboxOperation>> = listOf(
     ),
 )
 
-/**
- * Every card by its operation, so a page can describe itself with the same sentence as the
- * catalogue. A tool missing from [ToolboxGroups] is a bug, and fails here rather than silently
- * becoming unreachable.
- */
+/** A tool missing from [ToolboxGroups] fails here instead of silently becoming unreachable. */
 internal val ToolboxCards: Map<ToolboxOperation, FunctionCardSpec<ToolboxOperation>> =
     ToolboxGroups.flatMap { it.cards }.associateBy { it.key }
 
@@ -172,8 +155,7 @@ private fun ToolboxCatalogue(onSelect: (ToolboxOperation) -> Unit, modifier: Mod
             FunctionGroupBlock(
                 spec = group,
                 onSelect = onSelect,
-                // Two columns once a card can hold its title and description together; a third
-                // wraps every one of them.
+                // Two columns once a card can hold its title and description together; a third wraps every one of them.
                 twoColumnWidth = 420.dp,
                 minCardHeight = 132.dp,
             )

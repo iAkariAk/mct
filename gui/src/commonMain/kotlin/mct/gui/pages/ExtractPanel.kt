@@ -31,8 +31,7 @@ fun ExtractPanel(
     isRunning: Boolean,
     onRun: () -> Unit,
 ) {
-    // Read the latest state at invocation time: capturing `state` would give every field
-    // callback a new identity on each edit and defeat memoisation downstream.
+    // Read the latest state at invocation time: capturing `state` would give every field callback a new identity on each edit and defeat memoisation.
     val currentState by rememberUpdatedState(state)
     // Stable identity, or the rule editor's remembered callbacks restart on every keystroke.
     val onPatternsChange: (MCTPatternState) -> Unit = remember(onStateChange) {
@@ -90,8 +89,7 @@ fun ExtractPanel(
             label = "开始提取",
             running = isRunning,
             onClick = onRun,
-            // Cext extraction reads the rule file before anything else, so without one the run
-            // would only report the missing file and write nothing.
+            // Cext extraction reads the rule file before anything else, so without one the run would only report the missing file and write nothing.
             enabled = state.input.isNotBlank() && state.output.isNotBlank() &&
                 (state.mode != RunMode.Cext || state.patterns[MCTPatternSlot.Cext].path.isNotBlank()),
         )

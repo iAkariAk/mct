@@ -16,7 +16,6 @@ object GuiSettings {
     var concurrency by mutableIntStateOf(1)
     var concurrentByKind by mutableStateOf(false)
 
-    // Dynamic theme
     var isDynamicThemeEnabled by mutableStateOf(false)
     var seedColorArgb by mutableIntStateOf(0) // 0 = not set
     var isRainbowTheme by mutableStateOf(false)
@@ -28,6 +27,6 @@ object GuiSettings {
 data class LogEntry(
     val level: LoggerLevel?,
     val message: String,
-    /** Stable identity assigned by [mct.gui.state.LogConsoleState] before the entry reaches the UI. */
+    /** Stable identity assigned by [mct.gui.state.LogConsoleState], used to memoise rendered lines. */
     val sequence: Long = 0L,
 )

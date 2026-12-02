@@ -17,16 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/**
- * Vertical split with a draggable handle between [top] and [bottom].
- *
- * Both panes get a hard pixel height so the top pane's scrollable content never forces the
- * split ratio to change. [minTopHeight] / [minBottomHeight] bound the split in absolute terms: a
- * ratio that leaves the console a sliver of a short window is still "25% of the window", which is
- * what made the log unreadable at small sizes. When the two minimums cannot both be satisfied the
- * bottom pane keeps its height and the top one takes the rest; on a window this short the caller
- * is expected to hide the bottom pane instead.
- */
+/** Panes get hard pixel heights so content cannot change the ratio; minimums are absolute, so the bottom pane keeps its height when both cannot fit. */
 @Composable
 fun DraggableSplitPane(
     modifier: Modifier = Modifier,
@@ -39,12 +30,7 @@ fun DraggableSplitPane(
     bottom: @Composable () -> Unit,
 ) {
     val ratio = remember { mutableFloatStateOf(initialRatio.coerceIn(minRatio, maxRatio)) }
-    /**
-     * Whether the user has moved the handle.
-     *
-     * The shape-derived ratio below only applies while this is false: a drag is a deliberate choice,
-     * and re-deriving the split on the next measure would undo it.
-     */
+    /** Whether the user has moved the handle; the shape-derived ratio must not override a drag. */
     var dragged by remember { mutableStateOf(false) }
     val availableHeight = remember { mutableIntStateOf(1) }
     val handleHeight = 10.dp
@@ -66,8 +52,6 @@ fun DraggableSplitPane(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(handleHeight)
-                    // The strip floats over the rounded panes, so it is rounded and inset a little
-                    // rather than a square band spanning the window edge to edge.
                     .padding(horizontal = 12.dp)
                     .clip(RoundedCornerShape(handleHeight / 2))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -75,9 +59,7 @@ fun DraggableSplitPane(
                         detectVerticalDragGestures(
                             onDragStart = { dragged = true },
                         ) { _, dragAmount ->
-                            // Only write when the rounded pane height actually changes:
-                            // every write re-measures both panes, and the top pane holds
-                            // the whole scrollable page.
+                            // Write only when the pane height changes: each write re-measures both panes, top holds the whole scrollable page.
                             val pane = availableHeight.intValue
                             if (pane <= 0) return@detectVerticalDragGestures
                             val current = (pane * ratio.floatValue).roundToInt()
@@ -100,10 +82,7 @@ fun DraggableSplitPane(
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        // A window wider than it is tall has room to show both panes as equals, and halving it is
-        // what a landscape screen asks for. A portrait window keeps the caller's ratio, which gives
-        // the page the larger share its height needs. The user's own drag always wins, so this only
-        // applies while nothing has been dragged.
+        // A landscape window shows both panes as halves; a drag always wins, so this holds only until something is dragged.
         if (!dragged && width > height) {
             val half = ((height - handleHeightPx - bottomSpacingPx).coerceAtLeast(1)).let { pane ->
                 (pane / 2).toFloat() / pane
@@ -111,15 +90,12 @@ fun DraggableSplitPane(
             ratio.floatValue = half.coerceIn(minRatio, maxRatio)
         }
         val paneHeight = (height - handleHeightPx - bottomSpacingPx).coerceAtLeast(0)
-        // Each pane is clamped on its own, then the top one gives up whatever the two minimums
-        // together exceed: `coerceIn` would throw on a window whose minimums cannot both be met
-        // (a short pane plus a tall minimum is a normal phone-height window, not a bug).
+        // Clamp each pane separately since `coerceIn` would throw when both minimums cannot be met; the top one gives up the excess.
         var topHeight = (paneHeight * ratio.floatValue).roundToInt().coerceIn(0, paneHeight)
         if (topHeight < minTopPx) topHeight = minTopPx
         val bottomFloor = (paneHeight - minBottomPx).coerceAtLeast(0)
         if (topHeight > bottomFloor) {
             topHeight = if (paneHeight >= minTopPx + minBottomPx) {
-                // Both minimums fit, so honour them and split the surplus by the ratio.
                 (paneHeight - minBottomPx).coerceAtLeast(minTopPx)
             } else {
                 bottomFloor

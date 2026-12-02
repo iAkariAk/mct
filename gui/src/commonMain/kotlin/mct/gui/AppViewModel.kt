@@ -17,18 +17,10 @@ import mct.gui.services.GuiLogger
 import mct.gui.state.*
 import mct.on
 
-/**
- * Application state container.
- *
- * This is only the composition root: it wires the state holders in [mct.gui.state]
- * together, owns the coroutine scope they run in, and holds the panel states.
- * Behaviour lives in the holders, not here.
- */
+/** Composition root: wires the state holders, owns their coroutine scope, and holds panel states; behaviour lives in the holders. */
 class AppViewModel(clientManager: ClientManager) {
-    /** Scope tied to this ViewModel's lifetime; cancelled by [dispose]. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    /** Set by [dispose]; late sign callbacks from in-process CLI runs are dropped. */
     private var disposed = false
 
     val snackbarHostState = SnackbarHostState()
@@ -46,10 +38,7 @@ class AppViewModel(clientManager: ClientManager) {
     val operations = OperationRunner(scope, logs, snackbarHostState)
     val settings = SettingsController(logs, translation)
     val project = ProjectController(env, scope, operations, snackbarHostState)
-    /** The map tool's decoded map and actions; the toolbox's map dialog reads it directly. */
     val mapTool = MapToolController(env, operations)
-
-    // ── Panel data states ───────────────────────────────────────
 
     /** Extraction is the pipeline's first step, so it is what the app opens on. */
     var selectedTab by mutableStateOf(Tab.Extract)
@@ -66,19 +55,14 @@ class AppViewModel(clientManager: ClientManager) {
     var toolboxState by mutableStateOf(ToolboxState())
 
     init {
-        // In-process CLI runs (the project workflow) publish through NotifierHooks, which is
-        // separate from this VM's own Notifier; subscribe so their progress/token/reasoning
-        // signs reach the GUI.
+        // In-process CLI runs publish via NotifierHooks, separate from this VM's Notifier; subscribe so their signs reach the GUI.
         NotifierHooks.onTranslateSign(::onTranslateSign)
         NotifierHooks.onAiSign(::onAiSign)
         scope.launch(Dispatchers.Default) { logs.collect() }
         scope.launch { reasoning.collect() }
     }
 
-    /**
-     * Sign callbacks arrive from IO workers; the holders hop back onto the
-     * UI dispatcher themselves.
-     */
+    /** Sign callbacks arrive from IO workers; the holders hop back onto the UI dispatcher themselves. */
     private fun onTranslateSign(sign: TranslateSign) {
         if (disposed) return
         when (sign) {
@@ -98,9 +82,7 @@ class AppViewModel(clientManager: ClientManager) {
     fun dispose() {
         disposed = true
         translation.close()
-        // The desktop host flushes on window close; Android has no such hook and no lifecycle
-        // observer here, so a setting edited inside the auto-save debounce window would be dropped
-        // when the process goes away. The flush runs on a scope `scope.cancel()` cannot reach.
+        // Android has no window-close hook, so a setting inside the auto-save debounce is flushed on a NonCancellable scope cancel cannot reach.
         CoroutineScope(Dispatchers.Main.immediate + NonCancellable).launch { settings.flush() }
         scope.cancel()
     }

@@ -19,31 +19,17 @@ import java.io.OutputStream
 import java.io.PrintStream
 import java.nio.charset.Charset
 
-/**
- * Run one `mct` command in process.
- *
- * Android and desktop share this byte for byte: the CLI is a JVM library and the pieces the swap
- * below needs — `System.setOut`, `PrintStream`, the default charset — all exist on Android.
- *
- * The caller spells out every path the command needs, `--project-dir` included; nothing is appended
- * behind its back, so what the console reports as `CLI > mct …` is exactly what ran.
- */
+/** Android and desktop share this byte for byte: the CLI is a JVM library and so are the swap primitives. */
 context(env: Env)
 internal actual suspend fun runCliCommand(arguments: List<String>) {
     val cliArguments = arguments + listOf(
-        // The CLI is silent by default (`ColorTerminalLogger(emptyList())` drops everything); its
-        // info and warning lines are the progress detail this console exists for.
+        // The CLI is silent by default (`ColorTerminalLogger(emptyList())`), so its info, warning and error lines must be enabled explicitly.
         "-l", "Info", "-l", "Warning", "-l", "Error",
     )
     env.logger.info { "CLI > mct ${cliArguments.joinToString(" ")}" }
     withContext(ioDispatcher) {
-        // The CLI prints through its own terminal, which writes to `System.out`; in process that is
-        // the GUI's stdout, so everything the command reports (progress, counts, errors) would be
-        // invisible. Its output is routed into the GUI console for the duration of the run.
-        //
-        // `System.out` is global, so the swap is serialized: a cancelled command's teardown must not
-        // run between a successor's swap in and its own, which would either route the second run's
-        // output nowhere or leave stdout bound to a dead capture stream.
+        // The CLI prints through its own terminal to `System.out`, which in process is the GUI's stdout, so its output is routed into the console during the run.
+        // `System.out` is global, so the swap is serialized: an overlapping teardown/setup would leave stdout bound to a dead capture stream.
         cliRunLock.withLock {
             val originalOut = System.out
             val originalErr = System.err
@@ -51,25 +37,17 @@ internal actual suspend fun runCliCommand(arguments: List<String>) {
             System.setOut(console)
             System.setErr(console)
             try {
-                // ANSI is forced on: a colour is the only signal that a line the CLI printed
-                // through `Terminal.println` is an error or a warning, and the capture turns it
-                // into a level.
+                // ANSI is forced on: colour is the only signal that a `Terminal.println` line is an error or warning, and the capture turns it into a level.
                 MCT()
                     .apply { configureContext { terminal = Terminal(ansiLevel = AnsiLevel.ANSI16) } }
                     .main(cliArguments.toTypedArray())
-                // The CLI's own logger prints from its own single-thread dispatcher, so its last
-                // lines can arrive after the command returns; without this pause they would go to
-                // the real stdout and never reach the console.
+                // The CLI's logger prints from its own single-thread dispatcher, so its last lines can arrive after the command returns.
                 delay(150)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RuntimeException) {
-                // Clikt reports a usage error by "exiting"; in process that surfaces as `mct.cli`'s
-                // `CliExit`, whose message is only the status code (`Exit with status 1`). The parse
-                // error itself has already been written to the captured console above, so the
-                // useless wording and a stack trace must not become the message the operator sees.
-                // Matched on the type, not on `e::class.simpleName`: the build obfuscates the CLI's
-                // class name, which would silently stop a name comparison from ever matching.
+                // Clikt reports a usage error by "exiting", which surfaces as `mct.cli`'s `CliExit` with only the status code as its message; the parse error itself is already in the console.
+                // Matched on the type, not `e::class.simpleName`, because the build obfuscates the CLI's class name.
                 throw if (e is CliExit) {
                     IllegalStateException("CLI 参数错误（${e.message}），详见上方控制台输出", e)
                 } else {
@@ -85,15 +63,10 @@ internal actual suspend fun runCliCommand(arguments: List<String>) {
     }
 }
 
-/**
- * Serializes the `System.out` swap around a CLI run.
- *
- * A [Mutex] rather than a JVM lock on purpose: the run suspends, so it can resume on another
- * thread, and a thread-affine lock could not be released by that thread.
- */
+// A [Mutex], not a JVM lock: the run suspends and may resume on another thread, which a thread-affine lock could not release.
 private val cliRunLock = Mutex()
 
-/** SGR escape sequences; stripped for display, read to recover the level. */
+/** SGR escape sequences, stripped for display and read to recover the level. */
 private val AnsiEscape = Regex("\u001B\\[[0-9;]*[A-Za-z]")
 
 /** The level prefixes the CLI's `ColorTerminalLogger` writes (`LoggerLevel.prefix`). */
@@ -104,16 +77,7 @@ private val LevelPrefixes = listOf(
     "[ERROR]" to LoggerLevel.Error,
 )
 
-/**
- * Route one captured CLI line to the console at the level it reports.
- *
- * The CLI states a level in one of two ways: its logger prefixes `[INFO]`/`[WARN]`/…, and its plain
- * `Terminal.println` calls colour the whole line (red for an error, yellow for a warning, green and
- * blue for progress). The prefix wins when both are present; anything else is informational.
- *
- * The prefix itself is stripped: the console renders the level as its own badge, so keeping the text
- * would print it twice.
- */
+// The CLI signals level via an `[INFO]`/`[WARN]` prefix or colour on a whole `Terminal.println` line; the prefix wins and is stripped.
 private fun logCliLine(env: Env, raw: String) {
     val text = raw.replace(AnsiEscape, "").trimEnd()
     if (text.isBlank()) return
@@ -123,10 +87,7 @@ private fun logCliLine(env: Env, raw: String) {
     env.logger.log(level, message)
 }
 
-/**
- * The level behind the colours in [raw], most severe first so a line that highlights a number in
- * red still reads as an error.
- */
+/** Most severe first, so a line highlighting a number in red still reads as an error. */
 private fun levelFromAnsi(raw: String): LoggerLevel? {
     val codes = AnsiEscape.findAll(raw)
         .flatMap { match ->
@@ -144,20 +105,11 @@ private fun levelFromAnsi(raw: String): LoggerLevel? {
     }
 }
 
-/**
- * An [OutputStream] that hands over complete lines. Mordant renders one line per write, but nothing
- * guarantees that, so the tail of a partial line is kept until its newline arrives.
- *
- * Collected as bytes, not chars: the `PrintStream` in front encodes text with the platform charset
- * and hands over the encoded bytes, so a byte-to-char conversion would split every multi-byte
- * character (Chinese paths and reasoning text would reach the console as mojibake). Each line is
- * decoded with that same charset.
- */
+// Hands over complete lines, keeping a partial tail; bytes not chars, since the front `PrintStream` encodes with the platform charset and per-byte decoding would mojibake multi-byte characters.
 private class LineCollectingStream(private val onLine: (String) -> Unit) : OutputStream() {
     private val buffer = ByteArrayOutputStream()
 
-    // The CLI writes from its own threads (its logger has a dispatcher of its own), so writes are
-    // serialized to keep lines whole.
+    // The CLI writes from its own threads (its logger has its own dispatcher), so writes are serialized to keep lines whole.
     @Synchronized
     override fun write(b: Int) {
         if (b == NEWLINE) {

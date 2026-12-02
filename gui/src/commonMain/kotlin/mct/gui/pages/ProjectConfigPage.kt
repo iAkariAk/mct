@@ -25,14 +25,7 @@ import mct.gui.state.ProjectController
 import mct.gui.state.ProjectEngineKind
 import mct.model.patch.PathKind
 
-/**
- * The project configuration page: a GUI view of `mct.toml`.
- *
- * Every field is one of the CLI's own configuration values, labelled with its TOML key and hinted
- * with the comment the CLI writes for it, in Chinese. Fields read their own slice of the editor
- * state, so typing here recomposes that field and nothing else. Groups follow the file's own order,
- * so the page reads like the document it edits.
- */
+/** GUI view of `mct.toml`: each field reads its own slice so typing recomposes only it; groups follow file order. */
 @Composable
 fun ProjectConfigSection(controller: ProjectController, modifier: Modifier = Modifier) {
     val editor = controller.editor ?: return
@@ -62,9 +55,7 @@ fun ProjectConfigSection(controller: ProjectController, modifier: Modifier = Mod
 
 @Composable
 private fun ConfigSectionHeader(controller: ProjectController, editor: ProjectConfigEditor) {
-    // Two rows: the title block, then the actions. A shared row let the weighted title consume the
-    // whole width, which wrapped and clipped the actions — and on a 500dp window it squeezed the
-    // title too.
+    // Two rows: a shared row let the weighted title wrap the action buttons at 500dp.
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

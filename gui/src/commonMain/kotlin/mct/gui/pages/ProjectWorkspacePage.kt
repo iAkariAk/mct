@@ -24,14 +24,7 @@ import mct.gui.model.ProjectTextFile
 import mct.gui.services.PROJECT_FILE
 import mct.gui.state.ProjectController
 
-/**
- * An open project: its name top-left, the function area in the middle and the project actions
- * pinned underneath.
- *
- * The function area is the shared one: the dashboard of function cards morphs into the page behind
- * whichever card was chosen. The action bar stays put, because `update` / `build` / `patch` act on
- * the whole project rather than on one page of it.
- */
+/** The action bar is pinned below the function area because `update`/`build`/`patch` act on the whole project. */
 @Composable
 fun ProjectWorkspacePage(
     controller: ProjectController,
@@ -49,8 +42,7 @@ fun ProjectWorkspacePage(
             onBack = { controller.showSection(ProjectSection.Dashboard) },
             modifier = Modifier.fillMaxWidth().weight(1f),
             catalogue = { ProjectDashboardSection(controller) },
-            // The section pages carry a header of their own — search, counts, the save button — so
-            // the area's back affordance is not the one they use.
+            // Section pages carry their own header and back affordance, so the area's is unused there.
             page = { section, _ -> ProjectSectionPage(controller, section) },
         )
         ProjectActionBar(controller, isRunning)
@@ -59,9 +51,7 @@ fun ProjectWorkspacePage(
 
 @Composable
 private fun WorkspaceHeader(controller: ProjectController, project: ProjectHistoryEntry) {
-    // Two rows: the project's name and directory, then its actions. Sharing one row let the
-    // weighted text column take the whole width, which at 500dp pushed the action icons out of the
-    // header entirely.
+    // Two rows: a shared row let the weighted text column push the action icons out at 500dp.
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -114,7 +104,6 @@ private fun WorkspaceHeader(controller: ProjectController, project: ProjectHisto
     }
 }
 
-/** The page behind one function card. */
 @Composable
 private fun ProjectSectionPage(controller: ProjectController, section: ProjectSection) {
     val textFile = section.textFile
@@ -156,14 +145,11 @@ private fun ProjectDashboardSection(controller: ProjectController) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // One column until a card can hold its title, its path and its trailing count without
-        // ellipsising the path, two once there is room — and never more: these cards carry a
-        // description and a file path, and a third column makes every one of them cramped.
+        // One column until a card fits title, path and count; never more than two, a third makes every card cramped.
         val columns = if (maxWidth >= 560.dp) 2 else 1
         val spacing = 12.dp
         val rows = (cards.size + columns - 1) / columns
-        // The rows share whatever height the function area has, but never drop below a comfortable
-        // minimum: on a short area the column scrolls instead of clipping the rows.
+        // Rows fill the area's height but never shrink below the minimum; a short area scrolls instead of clipping.
         val perRow = ((maxHeight - FunctionAreaChrome - spacing * (rows - 1)) / rows)
             .coerceAtLeast(MinFunctionCardHeight)
         Column(
@@ -191,7 +177,7 @@ private fun ProjectDashboardSection(controller: ProjectController) {
     }
 }
 
-/** The section a text file's page lives in; kept here so the two enums stay independent. */
+/** Kept here so [ProjectSection] and [ProjectTextFile] stay independent. */
 private val ProjectTextFile.section: ProjectSection
     get() = when (this) {
         ProjectTextFile.Mappings -> ProjectSection.Mappings
@@ -205,7 +191,6 @@ private val FunctionAreaChrome = 128.dp
 /** Smallest height a function row is allowed to shrink to before the area starts scrolling. */
 private val MinFunctionCardHeight = 112.dp
 
-/** Icon of every text file page, and the accent each function card uses. */
 private val ProjectTextFile.icon: ImageVector
     get() = when (this) {
         ProjectTextFile.Mappings -> Icons.Outlined.Translate

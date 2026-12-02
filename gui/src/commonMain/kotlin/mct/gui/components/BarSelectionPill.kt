@@ -14,41 +14,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Inset between the pill and the destination it wraps. */
 private val PillInset = 6.dp
 
-/** Width one destination occupies on the bar, so the pill knows each destination's position. */
 internal val BarItemWidth: Dp = 84.dp
 
-/**
- * The bar's selection pill: one surface that *slides* between destinations.
- *
- * It has to be one piece of chrome: the pill's position is the state, and it animates from the
- * previously selected destination to the newly selected one. A pill drawn per destination could only
- * cross-fade, since it would not know where the selection came from.
- *
- * The geometry is painted in the row's own draw pass (see `ScrollableNavigationBarOverride`) because
- * the pill's horizontal position depends on the row's scroll offset, which only that node knows;
- * this holder owns the animated index.
- *
- * Not a `@Stable` snapshot object: the values here are read inside a draw lambda, and the two that
- * can change afterwards ([color], and the metrics when the density changes) are ordinary state, so a
- * draw that already ran is invalidated when they do. Writing them as plain fields would leave a
- * theme change undrawn until something else happened to invalidate the pass.
- */
+/** One surface sliding between destinations; geometry is painted in the row's draw pass, where scroll offset is known. */
 internal class BarPill(
     private val itemWidthPx: Float,
     private val insetPx: Float,
 ) {
     private val index = Animatable(0f)
 
-    /**
-     * Whether the pill is drawn at all.
-     *
-     * Snapshot state, like [color]: both are read by the draw pass, so a plain field would leave an
-     * already-recorded draw intact and the pill would change only when something else invalidated
-     * it.
-     */
+    /** Snapshot state, like [color]: a recorded draw must invalidate when this changes. */
     private var visible by mutableStateOf(false)
     private var color: Color by mutableStateOf(Color.Unspecified)
 
@@ -57,7 +34,6 @@ internal class BarPill(
         if (color != value) color = value
     }
 
-    /** Follow [selectedIndex] with a light spring; `null` hides the pill. */
     suspend fun animateTo(selectedIndex: Int?) {
         if (selectedIndex == null) {
             visible = false
@@ -65,8 +41,7 @@ internal class BarPill(
         }
         val target = selectedIndex.toFloat()
         if (!visible) {
-            // First placement: appear under the selection rather than sliding in from the row's
-            // start.
+            // First placement: appear under the selection rather than sliding in from the row's start.
             index.snapTo(target)
             visible = true
             return
@@ -83,13 +58,7 @@ internal class BarPill(
         }
     }
 
-    /**
-     * Paint the pill inside a row of [size].
-     *
-     * No scroll offset is applied here: this draw pass runs inside the scrolling node, whose
-     * translation is already in effect, so the pill moves with the row for free. Subtracting the
-     * offset as well would move it twice.
-     */
+    /** No scroll offset is applied: this runs inside the scrolling node, so subtracting it too would move the pill twice. */
     fun drawPill(scope: DrawScope, size: Size): Unit = with(scope) {
         if (!visible) return
         val pillWidth = itemWidthPx - insetPx * 2
@@ -105,12 +74,7 @@ internal class BarPill(
     }
 }
 
-/**
- * Remember a [BarPill] sized for this bar and follow [selectedIndex].
- *
- * Keyed on the resolved metrics rather than on the [LocalDensity] object: a density change alters
- * both pixel values, so the holder has to be rebuilt whenever either does.
- */
+/** Keyed on resolved metrics rather than [LocalDensity]: a density change alters both pixel values, so rebuild on either. */
 @Composable
 internal fun rememberBarPill(selectedIndex: Int?): BarPill {
     val density = LocalDensity.current
@@ -119,8 +83,7 @@ internal fun rememberBarPill(selectedIndex: Int?): BarPill {
     val pill = remember(itemWidthPx, insetPx) {
         BarPill(itemWidthPx = itemWidthPx, insetPx = insetPx)
     }
-    // The token colour is read on the composition side and handed to the holder, which cannot call a
-    // composable from its draw pass.
+    // Read here because the holder cannot call a composable from its draw pass.
     pill.updateColor(ShortNavigationBarItemDefaults.colors().selectedIndicatorColor)
     LaunchedEffect(selectedIndex) { pill.animateTo(selectedIndex) }
     return pill

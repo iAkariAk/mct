@@ -37,18 +37,7 @@ private val RainbowAccentColors = listOf(
     Color(0xFFFF5F6D),
 )
 
-/**
- * The title row's content, shared by the desktop window chrome and the Android top bar: the app
- * icon and name, the project link, the console toggle, the settings button, and then whatever the
- * host adds at the end through [windowControls].
- *
- * The desktop host passes its minimize/maximize/close buttons as [windowControls] and wraps the
- * whole row in a draggable area; Android passes nothing, so its bar carries no window operations
- * and is not draggable.
- *
- * [onOpenProjectPage] belongs here rather than in the navigation area: that bar scrolls, so anything
- * at the end of its row is off screen on a phone. Chrome is always visible.
- */
+/** Shared title row; [windowControls] lets desktop append its buttons, and [onOpenProjectPage] lives here because the scrolling phone nav bar would put it off screen. */
 @Composable
 fun AppTitleBar(
     modifier: Modifier = Modifier,
@@ -81,15 +70,13 @@ fun AppTitleBar(
                 "MCT - Minecraft 翻译工具",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                // The window controls are fixed-width and 40dp tall, so a wrapped title
-                // would draw a second line clipped by the bar instead of growing it.
+                // The window controls have a fixed height, so a wrapped title would be clipped rather than grow the bar.
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        // The readout lives here, not in the navigation bar: a phone-sized bar scrolls, so anything
-        // appended to the end of its row would be permanently off screen.
+        // A phone-sized navigation bar scrolls, so the readout would be off screen if placed there.
         val total = totalTokenConsume()
         if (total > 0L) {
             val last = lastTokenConsume()
@@ -114,8 +101,7 @@ fun AppTitleBar(
         WinCtlBtn(onClick = onOpenProjectPage) {
             Icon(Icons.Outlined.Language, contentDescription = "项目主页", modifier = Modifier.size(16.dp))
         }
-        // The console is chrome rather than a destination, so its toggle belongs with the
-        // other window controls instead of in the navigation area.
+        // The console is chrome, not a destination, so its toggle sits with the window controls.
         WinCtlBtn(onClick = onToggleConsole) {
             Icon(
                 if (consoleVisible) Icons.Outlined.Terminal else Icons.Outlined.SmartDisplay,
@@ -131,13 +117,7 @@ fun AppTitleBar(
     }
 }
 
-/**
- * The 2dp strip under the title row: the rainbow accent while [animated], a hairline divider
- * otherwise.
- *
- * [animated] is false while the host cannot draw at 60fps — a minimized window, or a platform
- * without the accent — so the ambient transition does not keep running invisibly.
- */
+/** 2dp strip: rainbow while [animated]; hosts that cannot draw at 60fps pass false to stop the ambient transition. */
 @Composable
 fun AppTitleBarAccent(animated: Boolean) {
     Box(
@@ -169,8 +149,7 @@ private fun RainbowTitleAccent(modifier: Modifier = Modifier) {
         label = "title-rainbow-accent-phase",
     )
 
-    // The brush is fixed at the bar's width and only translated each frame, so the LinearGradient —
-    // its colour array and its shader — is built once rather than rebuilt per frame.
+    // Fixed at the bar's width and only translated each frame, so the shader is built once.
     var width by remember { mutableFloatStateOf(0f) }
     val brush = remember(width) {
         if (width <= 0f) null
@@ -195,11 +174,6 @@ private fun RainbowTitleAccent(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * A chrome button: a fixed 48dp cell that highlights on hover and, for [isClose], turns red.
- *
- * Public because the desktop window controls reuse it next to the shared title row.
- */
 @Composable
 fun WinCtlBtn(
     onClick: () -> Unit,

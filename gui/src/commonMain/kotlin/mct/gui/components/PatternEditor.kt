@@ -20,14 +20,6 @@ import mct.gui.model.MCTPatternSlot
 import mct.gui.model.MCTPatternState
 import mct.gui.platform.platformPathOf
 
-/**
- * The single editor for `MCTPattern` rules.
- *
- * [slots] selects which rule categories this context shows. Each category is configured
- * independently: a rule file, whether to merge the built-in rules, and whether its filter
- * is enabled. That is a lot of configuration, so the editor starts collapsed and shows a
- * summary while collapsed.
- */
 @Composable
 fun MCTPatternEditor(
     patterns: MCTPatternState,
@@ -40,8 +32,7 @@ fun MCTPatternEditor(
     var expanded by remember { mutableStateOf(initiallyExpanded) }
     val motionScheme = MaterialTheme.motionScheme
 
-    // The summary depends only on rule content, so editing a rule while collapsed neither
-    // recomputes it nor recomposes this header.
+    // Keyed on rule content only: editing a rule while collapsed does not recompute the header.
     val summary = remember(slots, patterns) {
         val customized = slots.count { patterns[it].path.isNotBlank() }
         val unfiltered = slots.count { it.filterToggle && !patterns[it].filtering }
@@ -51,8 +42,7 @@ fun MCTPatternEditor(
         }
     }
 
-    // Stable callback identity: otherwise each category's callback is rebuilt whenever
-    // `patterns` changes, recomposing every card at once.
+    // Stable callback identity; otherwise every card recomposes whenever `patterns` changes.
     val currentPatterns by rememberUpdatedState(patterns)
     val updateSlot: (MCTPatternSlot, MCTPatternEntry) -> Unit = remember(onPatternsChange) {
         { slot, entry -> onPatternsChange(currentPatterns.with(slot, entry)) }
@@ -101,7 +91,7 @@ fun MCTPatternEditor(
 
         AnimatedVisibility(
             visible = expanded,
-            // A whole rule list expands here; the slow motion-scheme specs keep it from snapping.
+            // A whole rule list expands here; slow specs keep it from snapping.
             enter = fadeIn(animationSpec = motionScheme.slowEffectsSpec()) +
                 expandVertically(animationSpec = motionScheme.slowSpatialSpec()),
             exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
@@ -187,7 +177,6 @@ private fun MCTPatternSlotCard(
     }
 }
 
-/** Rule-file picker row; blank means this category falls back to the built-in rules. */
 @Composable
 private fun PatternFileRow(
     label: String,
@@ -209,7 +198,6 @@ private fun PatternFileRow(
     )
 }
 
-/** Small status pill marking a category as customized. */
 @Composable
 private fun StatusPill(text: String) {
     Surface(

@@ -18,21 +18,13 @@ inline fun <reified T> readPatternJson(env: Env, path: String): T? =
         ?.let { env.fs.read(it.toPath()) { readUtf8() } }
         ?.let { MCTJson.decodeFromString<T>(it) }
 
-/** The built-in data-pointer rules a `kind` key selects (`region` / `mcjson`). */
 fun builtinPointers(kind: String): List<DataPointerPattern> = when (kind) {
     "mcjson" -> BuiltinMCJsonPatterns
     "region" -> BuiltinNbtPatterns.toList()
     else -> error("未知 kind: $kind")
 }
 
-/**
- * Assemble every configured rule category into an [MCTPattern]; the single construction
- * point for all extraction and patch entry points.
- *
- * Semantics match the CLI's `--pattern-*` / `--disable-builtin-*` / `--disable-filter-*`:
- * filter off yields `null` for that category (extract everything), and custom-only means the
- * built-in rules are not merged in.
- */
+// Mirrors the CLI's `--pattern-*` / `--disable-builtin-*` / `--disable-filter-*`: filter off yields `null` (extract everything); custom-only means builtins are not merged. Single construction point for every extraction and patch entry.
 context(env: Env)
 fun composePattern(patterns: MCTPatternState): MCTPattern {
     fun MCTPatternSlot.pointers(): List<DataPointerPattern>? =

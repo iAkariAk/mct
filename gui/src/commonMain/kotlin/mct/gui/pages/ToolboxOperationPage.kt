@@ -41,17 +41,7 @@ import mct.gui.util.fileNameOf
 import mct.gui.util.joinPath
 import mct.map.MapFile
 
-/**
- * One toolbox function as a page of the function area.
- *
- * Every tool used to be a modal dialog; it is the same form and the same run, but the area switches
- * to it instead of covering the catalogue. Nothing about a tool is re-implemented — each one hands
- * its fields to the same `mct.gui.services` function as before.
- *
- * The page is laid out as a header, a scrolling body and a pinned action bar, so the run button
- * stays reachable while the form is longer than the window. Back is never blocked: a run belongs to
- * the services and the view model's state, not to this page, so leaving it does not lose anything.
- */
+/** One toolbox function's form; a run belongs to the services, so leaving mid-run loses nothing. */
 @Composable
 fun ToolboxOperationPage(
     operation: ToolboxOperation,
@@ -64,8 +54,7 @@ fun ToolboxOperationPage(
     mapController: MapToolController,
     modifier: Modifier = Modifier,
 ) {
-    // Read the latest state at invocation time: the launchers below are remembered, so a callback
-    // capturing `state` directly would write a snapshot from before the user's last edit.
+    // Launchers are remembered, so reading the latest state at invocation avoids a pre-edit snapshot.
     val currentState by rememberUpdatedState(state)
     val update: ((ToolboxState) -> ToolboxState) -> Unit = remember(onStateChange) {
         { transform -> onStateChange(transform(currentState)) }
@@ -144,13 +133,12 @@ private fun ToolboxOperation.icon(): ImageVector = when (this) {
     ToolboxOperation.MapFile -> Icons.Outlined.Map
 }
 
-/** What the catalogue says about this tool; the page header repeats it instead of inventing one. */
+/** Reuses the catalogue's copy so the page header matches the tool's card. */
 private fun ToolboxOperation.summary(): String = ToolboxCards.getValue(this).supporting
 
 private fun ToolboxOperation.isReady(state: ToolboxState): Boolean = when (this) {
     ToolboxOperation.PointerTest -> state.pointerInput.isNotBlank()
-    // Never queried: the preview has no action bar (see [needsRun]); the branch keeps the `when`
-    // exhaustive as the enum grows.
+    // Never queried: the preview has no action bar; the branch keeps the `when` exhaustive.
     ToolboxOperation.ComponentPreview -> true
     ToolboxOperation.PatternInspect -> true
     ToolboxOperation.ExportSnbt -> state.exportInput.isNotBlank() && state.exportOutput.isNotBlank()
@@ -175,8 +163,7 @@ private fun ToolboxOperation.isReady(state: ToolboxState): Boolean = when (this)
         val level = convert.compressionLevel.toIntOrNull()
         val levelValid = convert.compressionLevel.isBlank() || (level != null && level in 1..9)
         val pathsValid = if (convert.batch) {
-            // `--regex` walks `--input-dir` and needs a directory to write into; the output format
-            // cannot be inferred per file, so it has to be spelled out.
+            // `--regex` walks `--input-dir`, so batch mode needs a directory and an explicit output format.
             convert.currentDirectory.isNotBlank() && convert.output.isNotBlank() &&
                     convert.outputFormat != ConvertFormat.Auto
         } else {
@@ -188,8 +175,6 @@ private fun ToolboxOperation.isReady(state: ToolboxState): Boolean = when (this)
     // Only the load is a form submission; export and overwrite act on the map held by the controller.
     ToolboxOperation.MapFile -> state.map.input.isNotBlank()
 }
-
-// ── Rules ─────────────────────────────────────────────────────
 
 @Composable
 private fun PointerTestFields(state: ToolboxState, update: Update) {
@@ -281,8 +266,7 @@ private fun ComponentPreviewFields(state: ToolboxState, update: Update) {
 @Composable
 private fun PatternInspectFields(state: ToolboxState, update: Update) {
     val onPatternsChange: (MCTPatternState) -> Unit = remember(update) {
-        // The dump belongs to the rules it was produced from; keeping it across a rule change would
-        // present the previous run's result as if it were the current one.
+        // The dump belongs to the rules that produced it; keeping it across a rule change shows a stale result.
         { patterns -> update { it.copy(patternPatterns = patterns, patternResult = "") } }
     }
 
@@ -380,8 +364,6 @@ private fun ExportSchemaFields(state: ToolboxState, update: Update) {
     )
 }
 
-// ── Text and pools ────────────────────────────────────────────
-
 @Composable
 private fun ExportSnbtFields(state: ToolboxState, update: Update) {
     val inputPicker = directoryPicker { path -> update { it.copy(exportInput = path) } }
@@ -447,8 +429,7 @@ private fun PoolFields(state: ToolboxState, update: Update, showMapping: Boolean
             "使用简单文本池模式",
         )
     } else {
-        // Mirrors `mct kit text-pool unflatten --data-version`: the replacement file quotes literal
-        // strings, so the version decides whether that is safe.
+        // Mirrors `mct kit text-pool unflatten --data-version`: the version decides whether quoting literals is safe.
         ConfigTextField(
             value = state.dataVersion,
             onValueChange = { text -> update { it.copy(dataVersion = text) } },
@@ -545,8 +526,6 @@ private fun ReplaceAllFields(state: ToolboxState, update: Update) {
         singleLine = true,
     )
 }
-
-// ── Formats and maps ──────────────────────────────────────────
 
 @Composable
 private fun ConvertFields(state: ToolboxState, update: Update) {
@@ -701,8 +680,7 @@ private fun MapFileFields(
         onValueChange = { path -> update { it.copy(map = it.map.copy(input = path)) } },
         onBrowse = { mapFilePicker.launch() },
     )
-    // The outcome of the last action, reported here because a snackbar can be covered by the page's
-    // own scroll or missed while another tool is open.
+    // Reported here because a snackbar can be scrolled over or missed while another tool is open.
     mapController.status?.let { status ->
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -750,8 +728,7 @@ private fun MapPreviewAndActions(
     val imageOutputPicker = outputPicker(state.map.imageOutput) { path ->
         update { it.copy(map = it.map.copy(imageOutput = path)) }
     }
-    // Keyed on the map instance: an overwrite replaces it, so the bitmap is rebuilt from the new
-    // colors instead of showing the previous image.
+    // Keyed on the map instance: an overwrite replaces it, so the bitmap rebuilds from the new colors.
     val preview = remember(map) { mapBitmap(map) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -804,8 +781,7 @@ private fun MapPreviewAndActions(
             onClick = { mapController.saveImage(state.map.imageOutput, state.map.imageFormat) },
             enabled = !isRunning && state.map.imageOutput.isNotBlank(),
             shapes = ButtonDefaults.shapes(),
-            // Both actions share the row exactly, so they line up with the full-width controls above
-            // instead of trailing off at the left.
+            // Both actions share the row exactly so they line up with the full-width controls above.
             modifier = Modifier.weight(1f),
         ) {
             Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -828,8 +804,6 @@ private fun MapPreviewAndActions(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
-
-// ── Official language files ───────────────────────────────────
 
 @Composable
 private fun DownloadOfficialLanguageFields(state: ToolboxState, update: Update) {
@@ -884,14 +858,7 @@ private fun CombineOfficialLanguageFields(state: ToolboxState, update: Update) {
     )
 }
 
-// ── Shared pieces ─────────────────────────────────────────────
-
-/**
- * Fade a result card in and out.
- *
- * A size animation is deliberately absent: these cards are one or two lines, and animating their
- * height would re-measure everything below them for dozens of frames with no visual payoff.
- */
+/** Fades in and out; a size animation would re-measure everything below it for no visual payoff. */
 @Composable
 private fun ResultCard(visible: Boolean, content: @Composable () -> Unit) {
     val motionScheme = MaterialTheme.motionScheme
@@ -902,51 +869,31 @@ private fun ResultCard(visible: Boolean, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/**
- * A picker that reads a file the run consumes.
- *
- * A plain function rather than a shared launcher: a launcher's result belongs to the field that
- * opened it, so each field needs its own; these only remove the boilerplate.
- */
+/** A launcher's result belongs to the field that opened it, so each field needs its own picker. */
 @Composable
 private fun filePicker(onPicked: (String) -> Unit) =
     rememberFilePickerLauncher(type = FileKitType.File(), mode = FileKitMode.Single) { file: PlatformFile? ->
         file?.let { onPicked(platformPathOf(it)) }
     }
 
-/** A picker for a directory the run reads from or writes into. */
 @Composable
 private fun directoryPicker(onPicked: (String) -> Unit) =
     rememberDirectoryPickerLauncher { file: PlatformFile? ->
         file?.let { onPicked(platformPathOf(it)) }
     }
 
-/** The pool-output field's picker; every tool that writes a JSON names it `poolOutput`. */
 @Composable
 private fun poolOutputPicker(current: String, update: Update) =
     outputPicker(current) { path -> update { it.copy(poolOutput = path) } }
 
-/**
- * A picker for a destination the run creates.
- *
- * It selects a *directory* and keeps [keepNameFrom]'s file name: the system picker creates files
- * only through its own UI, so the folder is what the user can choose, and the name already typed
- * into the field is what the run will write.
- */
+/** Picks a directory and keeps [keepNameFrom]'s name: the system picker cannot create a file. */
 @Composable
 private fun outputPicker(keepNameFrom: String, onPicked: (String) -> Unit) =
     rememberDirectoryPickerLauncher { file: PlatformFile? ->
         file?.let { onPicked(joinPath(platformPathOf(it), outputFileName(keepNameFrom))) }
     }
 
-/**
- * The file name to keep when the user picks an output directory.
- *
- * [value] is whatever is in the field, which is not always a path this app wrote: an older build
- * could leave a `content://` URI there, and taking its last segment would carry that whole URI into
- * the new destination as if it were a file name. Anything that is not a plain file name is therefore
- * discarded, and the caller's own default is used instead.
- */
+/** The name to keep when picking a directory; anything that is not a plain file name is discarded. */
 private fun outputFileName(value: String): String {
     val name = fileNameOf(value)
     return if (name.isBlank() || name.contains(':') || name.contains('/')) "output.json" else name

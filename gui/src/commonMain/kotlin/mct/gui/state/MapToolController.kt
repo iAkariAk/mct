@@ -14,41 +14,21 @@ import mct.gui.services.*
 import mct.map.MapFile
 import okio.Path.Companion.toPath
 
-/**
- * The map tool as a state holder: the decoded [MapFile] its preview is drawn from, the path it was
- * loaded from, the last action's outcome, and the three actions the page raises.
- *
- * The decoded map is what is held, rather than the file an edit was imported from, because the
- * preview is rendered from the map's own colors: an imported image is quantized into `MapColors`
- * first and the preview then shows those colors, so a color the map cannot store is visible before
- * anything is written.
- *
- * Every action runs on [OperationRunner] like the rest of the toolbox, so the console records it and
- * the page's buttons disable while it lasts. Its outcome is reported through [status] rather than a
- * snackbar: the page is a function area of its own, so a message raised elsewhere would be easy to
- * miss.
- */
+/** Holds the decoded map (the preview shows its quantized `MapColors`); actions report through [status] because the page's scroll hides snackbars. */
 class MapToolController(
     private val env: Env,
     private val operations: OperationRunner,
 ) {
-    /** The decoded map; `null` until a load succeeds. */
     var mapFile by mutableStateOf<MapFile?>(null)
         private set
 
-    /**
-     * The file [mapFile] came from. An overwrite is written back to exactly this path, not to
-     * whatever the page's path field currently holds: the field can be edited to point elsewhere
-     * while the preview still shows this map.
-     */
+    /** Overwrite targets this path, not the path field, which may point elsewhere while the preview still shows this map. */
     var loadedPath by mutableStateOf<String?>(null)
         private set
 
-    /** Outcome of the last action, shown inside the map tool's page. */
     var status by mutableStateOf<MapToolStatus?>(null)
         private set
 
-    /** Decode [path], replacing whatever was loaded before. */
     fun load(path: String) = action {
         val decoded = with(env) { readMapFile(path) }
         mapFile = decoded
@@ -57,7 +37,6 @@ class MapToolController(
         MapToolStatus("已加载地图文件: $path")
     }
 
-    /** Write the held map's colors to [output] as an image in [format]. */
     fun saveImage(output: String, format: MapImageFormat) = action {
         val bytes = encodeMapImage(mapBitmap(requireMap()), format)
         with(env) { writeMapImage(output, bytes) }
@@ -65,19 +44,11 @@ class MapToolController(
         MapToolStatus("已导出地图图像（${format.label}）: $output")
     }
 
-    /**
-     * Quantize [imagePath] into the held map's colors and write the map back to [loadedPath].
-     *
-     * This is the CLI's `map edit`: the image's pixels become the map's colors, shrunk to what
-     * Minecraft can store. The held map is replaced by the result, so the preview shows the
-     * quantized colors rather than the image that was picked.
-     */
+    /** The CLI's `map edit`: quantizes the image into the held map, replacing it so the preview shows the result. */
     fun overwriteImage(imagePath: String) = action {
         val map = requireMap()
         val path = loadedPath ?: error("请先加载地图文件")
-        // Reading, decoding and quantizing a photo is heavy and must not run on the UI dispatcher:
-        // the size check inside `mapColors` only fires after the whole image has been decoded, so a
-        // wrongly sized pick would otherwise freeze the window for the length of the decode.
+        // Decode off the UI thread: `mapColors` checks size only after decoding, so a huge pick would freeze the window.
         val updated = withContext(ioDispatcher) {
             val bytes = env.fs.read(imagePath.toPath()) { readByteArray() }
             map.copy(data = map.data.copy(colors = mapColors(decodeMapImage(bytes))))
@@ -88,14 +59,7 @@ class MapToolController(
         MapToolStatus("已复写地图图像: $path")
     }
 
-    /**
-     * Run one action, reporting its outcome through [status].
-     *
-     * The failure is handled here rather than left to [OperationRunner]: the runner reports failures
-     * with a snackbar, which the tool's page would hide behind its own scroll. It is still logged
-     * with its trace, so nothing is lost for diagnosis, and the message the user needs (a wrong
-     * image size, an undecodable map) lands in the page they are looking at.
-     */
+    /** Failure is reported in-page (a snackbar would hide behind the page's scroll) and logged. */
     private fun action(block: suspend () -> MapToolStatus) = operations.launch {
         try {
             status = block()

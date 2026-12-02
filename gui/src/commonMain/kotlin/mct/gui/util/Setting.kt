@@ -18,10 +18,8 @@ interface Setting<T> {
     val path: Path
     fun exists(): Boolean = platformFileSystem.exists(path)
 
-    /** Load the persisted value, or `null` when the file is absent or unreadable. */
     fun loadOrNull(): T?
 
-    /** Load the persisted value, falling back to the default. */
     fun load(): T
 
     suspend fun save(value: T): Boolean
@@ -30,14 +28,7 @@ interface Setting<T> {
 inline fun <reified T> setting(name: String, crossinline default: () -> T): Setting<T> = object : Setting<T> {
     override val path: Path = settingsDirectory / ("$name.json")
 
-    /**
-     * Serialises writes of this setting: the debounced auto-save, the flush on shutdown, and two
-     * project-history updates would otherwise share the temp path and could move a half-written
-     * file onto the target.
-     *
-     * A [Mutex] rather than a JVM lock because [save] suspends — it can resume on another thread,
-     * and a thread-affine lock could not be released by that thread.
-     */
+    /** Serialises writes: debounced auto-save, shutdown flush and project-history updates share the temp path and could move a half-written file; a [Mutex] because [save] suspends, so a thread-affine lock could not be released by the resuming thread. */
     private val writeLock = Mutex()
 
     override fun loadOrNull(): T? {
@@ -49,10 +40,7 @@ inline fun <reified T> setting(name: String, crossinline default: () -> T): Sett
 
     override fun load(): T = loadOrNull() ?: default()
 
-    /**
-     * Write the file atomically: a crash mid-write leaves the previous contents intact
-     * instead of a truncated file that [loadOrNull] would silently replace with defaults.
-     */
+    /** Atomic write: a crash mid-write leaves the previous contents instead of a truncated file that [loadOrNull] would replace with defaults. */
     override suspend fun save(value: T): Boolean = writeLock.withLock {
         runCatching {
             writeAtomically(platformFileSystem, path) { temp ->

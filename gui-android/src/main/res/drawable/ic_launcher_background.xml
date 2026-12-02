@@ -1,10 +1,5 @@
-<!--
-  The icon's background layer: the brand's dark green field.
-
-  A drawable rather than a bare colour so the adaptive icon and the legacy launcher icon share one
-  definition of "the background" — a colour resource cannot be written into `mipmap/ic_launcher.xml`,
-  which needs a single self-contained drawable on API 24-25.
--->
+<!-- Brand field shared by both icon paths; a colour resource cannot be referenced from the legacy
+     layer list, which needs a self-contained drawable on API 24-25. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"

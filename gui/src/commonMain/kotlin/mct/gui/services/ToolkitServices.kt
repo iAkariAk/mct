@@ -37,21 +37,11 @@ import mct.util.io.writeJson
 import mct.util.io.writeText
 import okio.Path.Companion.toPath
 
-/**
- * Write a tool's output through [writeAtomically], which keeps the previous output intact when the
- * write fails. The parent directory is created there as well, matching the panels' promise that a
- * `mustExist = false` destination need not exist yet.
- */
+// Creates the parent directory here (panels promise `mustExist = false`); atomic, so a failed write keeps the previous output.
 context(env: Env)
 private inline fun writeOutputAtomically(output: String, crossinline write: (okio.Path) -> Unit) =
     writeAtomically(env.fs, output.toPath()) { temp -> write(temp) }
 
-/**
- * Stateless implementations for the file-to-file utilities shared with the CLI.
- *
- * Keeping these outside composables makes the toolbox usable from a future batch
- * workflow without duplicating file-format handling.
- */
 context(env: Env)
 suspend fun flattenTextPool(
     input: String,
@@ -82,8 +72,7 @@ suspend fun unflattenTextPool(
         .let { MCTJson.decodeFromString<List<ExtractionGroup>>(it) }
     val translations = env.fs.read(mapping.toPath()) { readUtf8() }
         .let { MCTJson.decodeFromString<TranslationMapping>(it) }
-    // Same default as the CLI's `text-pool unflatten --data-version`: an unknown version assumes
-    // the newest one, because this command cannot read a world's `level.dat`.
+    // Same default as the CLI: an unknown data version assumes the newest, since this command cannot read a world's `level.dat`.
     val replacements = context(VersionHolder.of(dataVersion ?: Int.MAX_VALUE)) {
         groups.replace(translations)
     }
@@ -137,7 +126,7 @@ suspend fun replaceAllExtractions(
 ) = withContext(ioDispatcher) {
     val groups = env.fs.read(input.toPath()) { readUtf8() }
         .let { MCTJson.decodeFromString<List<ExtractionGroup>>(it) }
-    // Same default as the CLI's `replace-all --data-version`; see [unflattenTextPool].
+    // Same CLI default as [unflattenTextPool].
     val replacements = context(VersionHolder.of(dataVersion ?: Int.MAX_VALUE)) {
         groups.replaceSimply { replacement }
     }
@@ -172,15 +161,7 @@ data class CommandTestResult(
     val endExclusive: Int,
 )
 
-/**
- * `mct test pattern`: assemble the rule set an extraction run would use and render it, one layer per
- * line.
- *
- * The assembly is [composePattern], the same call every extraction and patch entry point makes, so
- * what is shown here cannot disagree with what a run does. A layer of `null` means its filter is
- * switched off — that category extracts everything, which is the one thing a rule dump has to make
- * obvious.
- */
+// Renders via [composePattern], the same builder a run uses; a `null` layer means that filter is off and extracts everything.
 context(env: Env)
 suspend fun inspectPattern(patterns: MCTPatternState): String = withContext(ioDispatcher) {
     val pattern = composePattern(patterns)
@@ -228,7 +209,6 @@ suspend fun combineOfficialLanguages(
     env.logger.info { "已合并 ${terms.size} 条官方语言条目: $output" }
 }
 
-/** Download the official language resources for one Minecraft version. */
 context(env: Env)
 suspend fun downloadOfficialLanguages(
     minecraftVersion: String,
@@ -254,8 +234,7 @@ suspend fun downloadOfficialLanguages(
         val details = client.get(version["url"]!!.jsonPrimitive.content).body<JsonObject>()
         val clientJar = details["downloads"]!!.jsonObject["client"]!!.jsonObject
         val clientJarPath = cache / "client.jar"
-        // Verified against the manifest: an error page or a truncated body delivered with status 200
-        // would otherwise be kept as if it were the jar, and only fail much later.
+        // Verified against the manifest: an error page or truncated body served with 200 would otherwise be kept as the jar, failing only much later.
         val clientJarSha1 = clientJar["sha1"]!!.jsonPrimitive.content
         val clientJarActual = client.downloadAndSha1(clientJar["url"]!!.jsonPrimitive.content, clientJarPath)
         check(clientJarActual == clientJarSha1) {

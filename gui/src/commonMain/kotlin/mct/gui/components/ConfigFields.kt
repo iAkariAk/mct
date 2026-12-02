@@ -22,12 +22,6 @@ import mct.gui.services.resolveProjectPath
 import mct.gui.state.ProjectPatternSlotEditor
 import mct.gui.util.oneDecimal
 
-/**
- * Show [hint] as a plain tooltip while the pointer hovers the wrapped content.
- *
- * Used for controls that have no room for a supporting line (switches, sliders, segmented groups);
- * text fields show the same hint as their supporting text instead.
- */
 @Composable
 fun HoverHint(
     hint: String,
@@ -43,12 +37,6 @@ fun HoverHint(
     )
 }
 
-/**
- * A titled group of configuration fields.
- *
- * Nested one tone below the function area's card, matching how the rest of the GUI layers its
- * sections. [trailing] sits opposite the title for group-level actions.
- */
 @Composable
 fun ConfigGroup(
     title: String,
@@ -84,12 +72,7 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
 )
 
-/**
- * A `mct.toml` string field, with the CLI's comment for it as the hint under the field.
- *
- * [value] is a [State] rather than a plain string so the field subscribes to its own slice of the
- * editor: typing here recomposes this field and nothing else in the form.
- */
+/** A `mct.toml` string field; [value] is a [State] so typing recomposes only this field. */
 @Composable
 fun ConfigTextField(
     label: String,
@@ -113,12 +96,7 @@ fun ConfigTextField(
     placeholder = placeholder,
 )
 
-/**
- * A `mct.toml` string field whose value may be absent, i.e. `null` in the file.
- *
- * Separate from [ConfigTextField] rather than an overload: two overloads differing only in
- * `State<String>` versus `State<String?>` erase to the same JVM signature.
- */
+/** Separate from [ConfigTextField] because the two `State` types erase to the same JVM signature. */
 @Composable
 fun ConfigNullableTextField(
     label: String,
@@ -172,7 +150,7 @@ private fun ConfigTextFieldBody(
     )
 }
 
-/** A `mct.toml` integer field. Deliberately a field, not a slider: these values have no upper bound. */
+/** A `mct.toml` integer field (not a slider: these values have no upper bound). */
 @Composable
 fun ConfigIntField(
     label: String,
@@ -182,8 +160,7 @@ fun ConfigIntField(
     modifier: Modifier = Modifier,
 ) {
     val current = value.value
-    // Local text so a half-typed number ("1" on the way to "12") is not normalised back; the field
-    // only re-syncs when the value changed somewhere else (reload, revert, another control).
+    // Local text so half-typed numbers are not normalised back; re-sync only when the value changed elsewhere.
     var text by remember { mutableStateOf(current.toString()) }
     LaunchedEffect(current) {
         if (text.toIntOrNull() != current) text = current.toString()
@@ -197,8 +174,7 @@ fun ConfigIntField(
         },
         modifier = modifier
             .fillMaxWidth()
-            // An emptied box stores nothing (there is nothing to parse), so the stored number has to
-            // become visible again instead of the field claiming a change that never happened.
+            // An emptied box stores nothing, so the stored number must reappear on blur rather than the field claiming a change.
             .onFocusChanged { focus ->
                 if (!focus.isFocused && text.toIntOrNull() == null) text = current.toString()
             },
@@ -209,13 +185,7 @@ fun ConfigIntField(
     )
 }
 
-/**
- * A `mct.toml` integer field whose value may be absent, i.e. `null` in the file.
- *
- * Separate from [ConfigIntField] for the same reason [ConfigNullableTextField] is separate from
- * [ConfigTextField]: the two states erase to the same JVM signature. An emptied box here stores
- * `null` — unlike [ConfigIntField], there is a meaningful "no value" to fall back to.
- */
+/** Separate from [ConfigIntField] for the same JVM erasure reason; an emptied box stores `null`. */
 @Composable
 fun ConfigNullableIntField(
     label: String,
@@ -225,8 +195,7 @@ fun ConfigNullableIntField(
     modifier: Modifier = Modifier,
 ) {
     val current = value.value
-    // Local text so a half-typed number ("4" on the way to "4774") is not normalised back; the
-    // field only re-syncs when the value changed somewhere else (reload, revert, another control).
+    // Local text so half-typed numbers are not normalised back; re-sync only when the value changed elsewhere.
     var text by remember { mutableStateOf(current?.toString().orEmpty()) }
     LaunchedEffect(current) {
         if (text.toIntOrNull() != current) text = current?.toString().orEmpty()
@@ -246,7 +215,6 @@ fun ConfigNullableIntField(
     )
 }
 
-/** A `mct.toml` boolean, shown as a switch with the CLI's comment as a hover tooltip. */
 @Composable
 fun ConfigSwitchRow(
     label: String,
@@ -272,12 +240,7 @@ fun ConfigSwitchRow(
     }
 }
 
-/**
- * A bounded `mct.toml` number, shown as a slider.
- *
- * Only fields with a real range use this; an absent value (`null` in the file) is a switch away
- * rather than a slider position, because "no value" is not on the scale.
- */
+/** A bounded number as a slider; `null` is a switch instead, since "no value" is not on the scale. */
 @Composable
 fun ConfigSliderField(
     label: String,
@@ -337,7 +300,6 @@ fun ConfigSliderField(
     }
 }
 
-/** A small closed set of `mct.toml` values, shown as the app's connected toggle group. */
 @Composable
 fun <T> ConfigButtonGroupRow(
     label: String,
@@ -364,25 +326,10 @@ fun <T> ConfigButtonGroupRow(
     }
 }
 
-/**
- * One extraction-pattern category: its rule files plus, where the CLI supports it, the switch that
- * decides whether the built-in patterns of that category are merged into the custom ones.
- *
- * A rule file's path hangs off the project root, the same as every other path in `mct.toml`
- * (`PatternsConfig.evaluate(projectDir)`), so the existence check below resolves against
- * [projectDirectory] — a relative path in a hand-written file names a file inside the project, not
- * one under the process working directory. Picked files are still written as absolute paths: a
- * picker can return a file outside the project, and an absolute path means the same thing wherever
- * the project is opened from.
- *
- * Separators are written as `/`, which the CLI reads on every platform: ktoml's writer does not
- * escape a backslash that precedes a `u` or `U`, so a Windows path such as `C:\Users\...` would be
- * written unreadable.
- */
+// `/` separators because ktoml does not escape a backslash before `u`/`U`; picked files stay absolute since they may lie outside the project.
 @Composable
 fun ConfigPatternSlotField(
     slot: ProjectPatternSlotEditor,
-    /** Project root of the open project; a relative rule path is resolved against it. */
     projectDirectory: String,
     modifier: Modifier = Modifier,
 ) {

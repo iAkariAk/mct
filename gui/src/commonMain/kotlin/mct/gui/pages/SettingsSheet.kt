@@ -71,8 +71,7 @@ fun SettingsSheet(
             val drawerWidth = if (maxWidth < 360.dp) maxWidth else 300.dp
             Box(
                 Modifier.align(Alignment.CenterEnd)
-                    // A fixed 300dp drawer covers three quarters of a phone-width window, so it
-                    // gives way below 360dp and keeps a strip of the page visible instead.
+                    // A fixed 300dp drawer covers three quarters of a phone-width window, so it gives way below 360dp and keeps a strip of the page visible instead.
                     .fillMaxHeight()
                     .width(drawerWidth)
                     .animateEnterExit(
@@ -258,7 +257,6 @@ fun SettingsSheet(
                         color = MaterialTheme.colorScheme.error.copy(alpha = .8f),
                     )
 
-                    // ── Dynamic Theme ────────────────────────────────
                     Spacer(Modifier.height(24.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(16.dp))
@@ -289,7 +287,6 @@ fun SettingsSheet(
                     }
                     Spacer(Modifier.height(12.dp))
 
-                    // Source selection buttons (always visible, top)
                     Button(
                         onClick = { imagePicker.launch() },
                         shapes = ButtonDefaults.shapes(),
@@ -330,7 +327,6 @@ fun SettingsSheet(
                         }
                     }
 
-                    // Error message (inline)
                     if (imageThemeState.errorMessage != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -340,7 +336,6 @@ fun SettingsSheet(
                         )
                     }
 
-                    // Seed color preview card (only when set)
                     GuiSettings.seedColor?.let { activeColor ->
                         Spacer(Modifier.height(12.dp))
                         Surface(
@@ -390,7 +385,6 @@ fun SettingsSheet(
                         }
                     }
 
-                    // ── Rainbow gradient theme ────────────────────────
                     Spacer(Modifier.height(12.dp))
                     TextSwitch(
                         modifier = Modifier.fillMaxWidth(),

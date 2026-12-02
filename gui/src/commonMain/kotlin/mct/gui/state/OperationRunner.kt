@@ -11,14 +11,7 @@ import kotlinx.coroutines.launch
 import mct.LoggerLevel
 import mct.gui.model.LogEntry
 
-/**
- * Runs one background operation at a time.
- *
- * [launch] clears the console, flips [isRunning], and routes failures to the log console
- * and the snackbar. Launching while another operation runs cancels the previous one;
- * a cancelled operation cannot clear [isRunning] for its successor because stale
- * completions are ignored.
- */
+/** Runs one background operation at a time; a newer [launch] cancels the previous one and ignores its completion. */
 class OperationRunner(
     private val scope: CoroutineScope,
     private val logs: LogConsoleState,
@@ -27,13 +20,7 @@ class OperationRunner(
     var isRunning by mutableStateOf(false)
         private set
 
-    /**
-     * Whether the running operation is an AI/API translation.
-     *
-     * The translate panel's progress readout and its cancel affordance belong to a translation, and
-     * [isRunning] alone is shared by every panel: without this, translating to completion and then
-     * running anything else left the panel showing "翻译进度 100% · 完成" for an unrelated run.
-     */
+    /** [isRunning] is shared, so a later unrelated run must not leave the panel showing "翻译进度 100% · 完成". */
     var isTranslating by mutableStateOf(false)
         private set
 
@@ -65,7 +52,6 @@ class OperationRunner(
         }
     }
 
-    /** Cancel the running operation, if any. */
     fun cancel() {
         job?.cancel()
     }

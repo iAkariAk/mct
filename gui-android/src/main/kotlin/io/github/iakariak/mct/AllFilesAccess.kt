@@ -12,24 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 
-/**
- * Asks for all-files access on the first frame.
- *
- * The app works on real paths anywhere the user picks, so it needs access to the whole shared
- * storage rather than per-file grants: the picked `content://` URI is converted back to its
- * `/storage/…` path, and every service then opens that path directly. On API 30+ that is
- * `MANAGE_EXTERNAL_STORAGE`, which has no runtime-permission dialog and must be granted from the
- * settings screen this opens; below 30 the old read/write pair is the equivalent.
- *
- * Runs once per process: the settings screen is a separate task, so re-requesting on every
- * recomposition would bounce the user back to it.
- */
+/** Asks for all-files access once per process; API 30+ has no runtime dialog. */
 @Composable
 fun AllFilesAccessGate() {
     val context = LocalContext.current
     val legacyLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* A denial surfaces as a missing path when a run starts; nothing to retry here. */ }
+    ) { /* A denial surfaces as a missing path when a run starts. */ }
 
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

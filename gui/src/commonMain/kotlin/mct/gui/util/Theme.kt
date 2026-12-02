@@ -16,10 +16,6 @@ import mct.gui.platform.loadWallpaperPixels
 import mct.gui.services.ThemeSettings
 import mct.gui.services.themeSetting
 
-/**
- * Reactive theme state — holds the currently active [ColorScheme]
- * so that the application shell can pick it up reactively.
- */
 object ThemeState {
     var colorScheme: ColorScheme? by mutableStateOf(null)
 
@@ -27,7 +23,6 @@ object ThemeState {
     var isDark by mutableStateOf(true)
         private set
 
-    /** Build a scheme from [argb] and apply it. */
     private fun applyArgb(argb: Int, isDark: Boolean) {
         colorScheme = dynamicColorScheme(
             seedColor = Color(argb),
@@ -36,14 +31,12 @@ object ThemeState {
         )
     }
 
-    /** Called when the user picks an image — writes [argb] into settings + scheme. */
     fun applySeedArgb(argb: Int) {
         GuiSettings.seedColorArgb = argb
         GuiSettings.isDynamicThemeEnabled = true
         applyArgb(argb, isDark)
     }
 
-    /** Called on startup and whenever the system theme or the seed changes. */
     fun restoreFromSettings(isDark: Boolean) {
         this.isDark = isDark
         val argb = GuiSettings.seedColorArgb
@@ -57,21 +50,10 @@ object ThemeState {
     }
 }
 
-// ── Image → seed colour ───────────────────────────────────────
-
-/**
- * Target pixel count for colour extraction — 128×128 is more than
- * enough for KMPalette to find vibrant / muted swatches.
- */
+/** 128×128 is plenty for KMPalette to find vibrant/muted swatches. */
 private const val SAMPLE_SIZE = 128
 
-/**
- * Manages the loading + extraction lifecycle exposed to the settings sheet UI.
- * Keeps processing / error state but does NOT duplicate seed colour – it lives in [ThemeState].
- *
- * Decoding is a platform seam: desktop scales through Skia, Android through `BitmapFactory`. Both
- * hand back the same swatch input, so the colour choice below is one implementation.
- */
+/** Loading/extraction lifecycle for the settings sheet; the seed colour lives in [ThemeState], and decoding is a platform seam (Skia vs `BitmapFactory`) yielding the same swatch input. */
 class ImageThemeState {
     var isProcessing by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
@@ -113,7 +95,6 @@ class ImageThemeState {
         }
     }
 
-    /** Reset theme and persist the cleared state. */
     suspend fun reset() {
         isProcessing = false
         errorMessage = null
@@ -121,10 +102,7 @@ class ImageThemeState {
         persistTheme()
     }
 
-    /**
-     * Write the theme settings right away; picking a colour is a deliberate action, so it
-     * should not wait for the auto-save debounce.
-     */
+    /** Write right away: picking a colour is deliberate and should not wait for the auto-save debounce. */
     private suspend fun persistTheme() = withContext(ioDispatcher) {
         themeSetting.save(
             ThemeSettings(

@@ -21,17 +21,7 @@ import mct.gui.model.ProjectTranslationEngine
 import mct.gui.platform.platformPathOf
 import mct.gui.state.ProjectController
 
-/**
- * The "new project" dialog: the three inputs `mct project init` needs, plus the engine it should
- * record in `mct.toml`.
- *
- * It owns only the picking; the fields live in [ProjectController.initForm] and every action goes
- * back through the controller, so the dialog can be dismissed and reopened without losing what was
- * typed.
- *
- * [isRunning] disables both buttons: the CLI run has already started by the time the dialog would
- * close itself, and closing early would hide the console output the run reports through.
- */
+/** The "new project" form; fields live in [ProjectController.initForm] so dismissing keeps them. */
 @Composable
 fun ProjectInitDialog(
     controller: ProjectController,
@@ -39,8 +29,7 @@ fun ProjectInitDialog(
     onDismiss: () -> Unit,
 ) {
     val form = controller.initForm
-    // Both paths are directories: `--project-dir` is where the project folder is created, and
-    // `--from` is the world (or datapack) directory to copy.
+    // Both pickers choose directories: `--project-dir` creates the project folder, `--from` copies a world.
     val directoryPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
         file?.let { controller.updateInitForm { form -> form.copy(directory = platformPathOf(it)) } }
     }
@@ -55,8 +44,7 @@ fun ProjectInitDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // The keyboard on a phone covers the lower half, and the error line sits at the
-                    // bottom, so the form scrolls rather than being clipped.
+                    // The phone keyboard covers the lower half, so the form scrolls to keep the bottom error line reachable.
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -73,8 +61,6 @@ fun ProjectInitDialog(
                     placeholder = "将成为目录名，不能包含路径分隔符",
                     value = form.name,
                     onValueChange = { controller.updateInitForm { f -> f.copy(name = it) } },
-                    // A name is typed and must not exist yet, so there is nothing to resolve and
-                    // nothing to pick.
                     mustExist = false,
                     onBrowse = null,
                 )

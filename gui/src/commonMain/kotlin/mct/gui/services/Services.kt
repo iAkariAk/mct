@@ -59,16 +59,9 @@ data class ThemeSettings(
 
 val themeSetting = setting<ThemeSettings>("theme-settings", ::ThemeSettings)
 
-/** Project history shown on the project overview page, newest first. */
+/** Newest first. */
 val projectHistorySetting = setting<ProjectHistory>("projects", ::ProjectHistory)
 
-// ---- Shared logger ------------------------------------------------------
-
-/**
- * A [Logger] implementation for the GUI layer.
- * - Non-Sign messages (Info/Debug/Error/Warning) are forwarded to [onLog] with level prefix.
- * - Sign messages are silently dropped (they are intercepted upstream by `onSign<>` wrappers).
- */
 class GuiLogger(
     private val onLog: (LogEntry) -> Unit,
 ) : Logger(LoggerLevel.Verbose) {
@@ -77,11 +70,6 @@ class GuiLogger(
     }
 }
 
-// ---- Background tasks ---------------------------------------------------
-
-/**
- * Run extraction in the background.
- */
 context(env: Env)
 suspend fun runExtraction(
     input: String,
@@ -123,13 +111,7 @@ suspend fun runExtraction(
     }
 }
 
-/**
- * Run AI translation in the background.
- *
- * [dataVersion] is the source world's `DataVersion`. Building the replacement file quotes literal
- * strings, which is version-sensitive, so the same check the CLI's `--data-version` drives runs
- * here; `null` means unknown, and the check reports that when a literal has to be quoted.
- */
+// [dataVersion] is the source world's `DataVersion`: quoting a literal is version-sensitive, and `null` (unknown) is reported when quoting is needed.
 context(env: Env, _: Raise<TranslationError>)
 suspend fun runTranslation(
     clientManager: ClientManager,
@@ -238,8 +220,7 @@ suspend fun runTranslation(
                 env.logger.info { "已保存 ${terms.size} 条术语到 $termOutput" }
             }
         }
-        // This write is the only artifact of a cancelled run, and the caller's message says the
-        // results were saved; a failure has to be reported instead of leaving that claim standing.
+        // The only artifact of a cancelled run: a failed write must be reported, not hidden behind the caller's "saved" claim.
         written.onFailure { error ->
             env.logger.error { "取消时写入部分结果失败: ${error.message}" }
         }
@@ -275,20 +256,13 @@ suspend fun runTranslation(
             env.logger.error { "翻译未完成，输出写入失败: ${e.message}" }
             env.logger.error { e.stackTraceToString() }
         } finally {
-            // The AI engine's client is owned by the client manager and reused by later runs;
-            // only self-contained translators (the API engine) may close their own client.
+            // The AI engine's client is owned by the client manager and reused by later runs; only self-contained translators may close theirs.
             if (engine != TranslationEngine.Ai) runCatching { translator.close() }
         }
     }
 }
 
-/**
- * Write [data] as JSON, creating the destination's parent directory if needed.
- *
- * The target is replaced atomically (see [writeAtomically]): a write that fails — no space left, a
- * dropped network drive, a serialization error — leaves the previous output, often the product of a
- * paid translation run, untouched instead of truncated.
- */
+// Written atomically (see [writeAtomically]): a failure — no space, dropped network drive, serialization error — leaves the previous, often paid-to-produce output untouched.
 context(env: Env)
 private inline fun <reified T : Any> writeOutputJson(path: String, data: T) {
     writeAtomically(env.fs, path.toPath()) { temp ->
@@ -296,9 +270,6 @@ private inline fun <reified T : Any> writeOutputJson(path: String, data: T) {
     }
 }
 
-/**
- * Run backfill in the background.
- */
 suspend fun runBackfill(
     env: Env,
     input: String,
@@ -380,13 +351,7 @@ suspend fun runBackfill(
     }
 }
 
-/**
- * Report that the replacements file holds nothing for the selected mode.
- *
- * The file is a polymorphic list whose entries are produced by the *extract* panel's own mode
- * setting, so selecting a mode that does not match it used to apply zero groups and still print
- * "回填完成" — the user would ship an untranslated world believing the opposite.
- */
+// The replacements file is a polymorphic list tied to the extract mode: a mismatched backfill mode applies zero groups yet still reports completion.
 private fun reportNothingToBackfill(env: Env, mode: String, total: Int) {
     if (total == 0) {
         env.logger.error { "替换文件里没有任何替换分组，请先创建替换文件" }
@@ -398,15 +363,6 @@ private fun reportNothingToBackfill(env: Env, mode: String, total: Int) {
     }
 }
 
-// ── Term extraction ───────────────────────────────────────────
-
-/**
- * Run AI term extraction in the background.
- *
- * Loads [input] (extractions.json), converts it to a text pool,
- * runs [TermExtractor] via the already-configured [clientManager.chatCompletionCall],
- * and writes the extracted [TermTable] to [output].
- */
 context(env: Env)
 suspend fun runTermExtraction(
     clientManager: ClientManager,
@@ -439,8 +395,7 @@ suspend fun runTermExtraction(
 
     val call = clientManager.chatCompletionCall
     if (call == null) {
-        // The same contract `runTranslation` uses: report a sentence the panel can show, rather than
-        // a console line the operator has to notice before the paid step silently does nothing.
+        // Same contract as `runTranslation`: surface a sentence the panel can show, not just a console line the operator may miss.
         env.logger.error { "没有 API 连接，请先在设置中配置" }
         onFailure("没有 API 连接，请先在 AI 翻译页配置 API 地址与密钥")
         return
@@ -468,9 +423,7 @@ suspend fun runTermExtraction(
         try {
             val result = either {
                 extractor.extract(textPool) { partialTerms ->
-                    // Report only what was actually written: the console line is the single place the
-                    // salvage is visible, and claiming success over a failed write sends the user away
-                    // believing terms they do not have on disk.
+                    // Report only what was actually written; claiming success over a failed write sends the user away believing terms they do not have on disk.
                     runCatching { writeOutputJson(output, partialTerms) }.fold(
                         onSuccess = {
                             env.logger.info { "提取被取消，已保存 ${partialTerms.size} 条术语: $output" }
@@ -501,11 +454,6 @@ suspend fun runTermExtraction(
     }
 }
 
-// ── Toolbox services ──────────────────────────────────────────
-
-/**
- * Test whether a DataPointer string matches the built-in (+ optional custom) filter patterns.
- */
 context(env: Env)
 suspend fun runPointerTest(
     kind: String,
@@ -513,8 +461,7 @@ suspend fun runPointerTest(
     noBuiltin: Boolean,
     pointerStr: String,
 ): Boolean = withContext(ioDispatcher) {
-    // The same merge as every other entry point (`composePattern`): builtin first, then the custom
-    // file, unless the built-in set is switched off.
+    // Same merge as `composePattern`: builtins first, then the custom file, unless builtins are off.
     val extra = readPatternJson<List<DataPointerPattern>>(env, patternPath.orEmpty()).orEmpty()
     val patterns = if (noBuiltin) extra else builtinPointers(kind) + extra
 
@@ -530,9 +477,6 @@ private fun decodePointerSafely(pointerStr: String, patterns: List<DataPointerPa
     false
 }
 
-/**
- * Export all region NBT data as SNBT text files to the given directory.
- */
 context(env: Env)
 suspend fun runExportSnbt(
     input: String,

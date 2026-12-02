@@ -18,12 +18,7 @@ import mct.util.io.writeCbor
 import mct.util.io.writeJson
 import okio.Path.Companion.toPath
 
-/**
- * Create an MCT patch file from a world's current contents and a translation mapping.
- *
- * Immediate kind resolves every replacement group now; deferred kind stores the rules and
- * mapping in the patch and replays them when it is applied.
- */
+// Immediate kind resolves every replacement group now; deferred kind stores the rules and mapping in the patch and replays them on apply.
 context(env: Env)
 suspend fun createPatchFile(
     input: String,
@@ -44,9 +39,7 @@ suspend fun createPatchFile(
         env.logger.info { "正在创建补丁（${kind.label} / ${format.label}）..." }
         val patch = workspace.createPatch(composePattern(patterns), mapping, kind.value, validation)
 
-        // Written beside the target and moved onto it: a serialization failure (an unregistered
-        // pattern instance, say) or a full disk must not leave a half-written patch where the user's
-        // previous one was.
+        // Written beside the target and moved onto it: a serialization failure (an unregistered pattern, say) or full disk must not replace the previous patch.
         writeAtomically(env.fs, output.toPath()) { temp ->
             when (format) {
                 PatchFormat.Mctp -> MCTPFile.encodeToFile(temp, patch)
@@ -59,10 +52,6 @@ suspend fun createPatchFile(
     }.onLeft { env.logger.error { it.message } }
 }
 
-/**
- * Apply a patch to a world, using [strategy] to decide what happens on a validation
- * mismatch.
- */
 context(env: Env)
 suspend fun applyPatchFile(
     input: String,
@@ -103,7 +92,6 @@ suspend fun applyPatchFile(
     }.onLeft { env.logger.error { it.message } }
 }
 
-/** One log line per validation mismatch. [HashValidatingFailure.Unmatched] carries both hash values, the other two only a path. */
 private fun HashValidatingFailure.describe(): String = when (this) {
     is HashValidatingFailure.Missing -> "存档中缺少文件: $key"
     is HashValidatingFailure.Redundant -> "存档中多出文件: $key"

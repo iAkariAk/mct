@@ -28,14 +28,7 @@ import mct.util.formatir.toIR
 import mct.util.toJsonElementOrNull
 import mct.util.toSnbtNbtTagOrNull
 
-/**
- * Parse a text component the way `mct kit display text` does: the outer form is JSON or SNBT
- * (or both, tried in that order), and the result is decoded into the [TextComponent] tree the game
- * would render.
- *
- * Returns `null` for anything malformed instead of throwing: the input comes from a text field that
- * is invalid for most of the time the user is typing in it.
- */
+/** Returns `null` instead of throwing: the input field is invalid for most of the time the user is typing. */
 fun parseTextComponent(raw: String, format: ComponentFormat): TextComponent<*>? {
     if (raw.isBlank()) return null
     return runCatching {
@@ -47,13 +40,7 @@ fun parseTextComponent(raw: String, format: ComponentFormat): TextComponent<*>? 
     }.getOrNull()
 }
 
-/**
- * The text component as Minecraft would show it: colours, bold / italic / underline and strike
- * through are applied per node, exactly as the CLI's terminal renderer applies them.
- *
- * Obfuscated runs are shown as their underlying text: the game scrambles them at render time, and
- * nothing here knows which characters the font would pick.
- */
+/** Renders as Minecraft would; obfuscated runs show underlying text because the game scrambles them at render time. */
 @Composable
 fun TextComponentPreview(
     text: TextComponent<*>,
@@ -92,7 +79,6 @@ private fun TextComponent<*>.toAnnotatedString(): AnnotatedString = buildAnnotat
     }
 }
 
-/** The named colours Minecraft accepts; a `#rrggbb` string resolves to the hex value itself. */
 private val MinecraftTextColors: Map<String, Color> = mapOf(
     "black" to Color(0xFF000000),
     "dark_blue" to Color(0xFF0000AA),
@@ -125,7 +111,7 @@ private val MinecraftTextColors: Map<String, Color> = mapOf(
     "party_blue_color" to Color(0xFF8CB3FF),
 )
 
-/** `null` when the node carries no visual style at all, so the text keeps the theme's own colour. */
+/** `null` when the node carries no visual style, so the text keeps the theme's own colour. */
 private fun TextComponentStyle.toSpanStyle(): SpanStyle? {
     val color = color?.let { name ->
         if (name.startsWith('#')) name.drop(1).toIntOrNull(16)?.let { Color(0xFF000000.toInt() or it) }

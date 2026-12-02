@@ -10,38 +10,17 @@ import mct.extra.ai.translator.Translator
 import mct.model.patch.PatchValidationFailureStrategy
 import mct.model.patch.PathKind
 
-/**
- * A default destination under the app's own working directory.
- *
- * A bare file name is resolved *by each command* against its own idea of the current directory —
- * `/` on Android, the checkout on desktop — so a first run that keeps the defaults would fail with a
- * read-only filesystem instead of writing somewhere the user can find. An absolute path under
- * `appWorkingDirectory` is writable on both platforms.
- *
- * The user is expected to replace it with a picked path; this only makes the untouched default work.
- */
+/** A bare name resolves against each command's cwd (`/` on Android), so an absolute path under `appWorkingDirectory` stays writable. */
 internal fun defaultOutputPath(fileName: String): String =
     mct.gui.util.joinPath(mct.gui.platform.appWorkingDirectory, fileName)
 
-/**
- * Where text is extracted from.
- *
- * [label] is kept short because it is rendered inside the equal-width mode selector; the
- * longer [description] is shown as supporting text under that selector.
- */
 enum class RunMode(val key: String, val label: String, val description: String) {
     Region("region", "Region (.mca)", "读取区域文件，提取告示牌、方块实体等 NBT 文本。"),
     Datapack("datapack", "Datapack", "读取数据包，提取 MCFunction 命令与 JSON 文本。"),
     Cext("cext", "Cext", "按自定义规则文件中的路径正则提取文本。"),
     ;
 
-    /**
-     * The rule categories this extraction mode actually uses; unlisted categories are not
-     * consulted.
-     *
-     * Returns a shared constant list: allocating a fresh list on every access would stop the
-     * rule editor receiving it from ever skipping recomposition.
-     */
+    /** Shared constant list: a fresh list per access would defeat recomposition skipping in the rule editor. */
     val patternSlots: List<MCTPatternSlot>
         get() = when (this) {
             Region -> RegionPatternSlots
@@ -82,30 +61,16 @@ enum class ToolboxOperation(val title: String, val actionLabel: String) {
     DownloadOfficialLanguage("下载官方语言", "下载"),
     CombineOfficialLanguage("合并官方语言", "合并"),
 
-    /**
-     * `mct kit convert`, run in process: the CLI owns the conversion, the GUI only collects its
-     * options, exactly like the project workflow does for `mct project`.
-     */
+    /** `mct kit convert`, run in process: the CLI owns the conversion, the GUI only collects options. */
     Convert("格式转换", "转换"),
 
-    /**
-     * `mct kit map`: the map file is decoded into a [mct.map.MapFile] the page previews and edits.
-     * Loading is submitted like any other tool's action; the page's export and overwrite buttons act
-     * on the held map through [mct.gui.state.MapToolController] instead, because they are not a
-     * single form submission.
-     */
+    /** `mct kit map`: decodes into a held [mct.map.MapFile] that preview and edit act on via [mct.gui.state.MapToolController]. */
     MapFile("地图查看与编辑", "加载地图"),
 
-    /**
-     * `mct kit display text`: render a text component (JSON or SNBT) the way the game would show it,
-     * which is how a translated sign or item name can be checked before it reaches a world.
-     */
+    /** Renders a text component the way the game would, to check a translation before it ships. */
     ComponentPreview("文本组件预览", "预览"),
 
-    /**
-     * `mct test pattern`: assemble the rule set the extraction entry points would use from the
-     * configured files and the built-in switches, and dump the merged result.
-     */
+    /** `mct test pattern`: merges the configured and built-in rules and dumps the result. */
     PatternInspect("生效规则查看", "查看规则"),
 }
 
@@ -117,7 +82,6 @@ enum class ConvertFormat(val key: String, val label: String) {
     Nbt("nbt", "NBT"),
 }
 
-/** Compression kinds `mct kit convert --compression` accepts. */
 enum class ConvertCompression(val key: String, val label: String) {
     None("none", "不压缩"),
     Gzip("gzip", "Gzip"),
@@ -138,11 +102,7 @@ enum class SchemaKind(val key: String, val label: String) {
     CommandRegex("command_regex", "Command Regex Pattern"),
 }
 
-/**
- * Outer form of a pasted text component; `mct kit display text --format`.
- *
- * [Auto] tries JSON first and SNBT second, which is the order the CLI uses for the same flag.
- */
+/** Outer form of a pasted text component. [Auto] tries JSON first and SNBT second, like the CLI. */
 enum class ComponentFormat(val label: String) {
     Auto("自动"),
     Json("JSON"),
@@ -159,14 +119,12 @@ enum class TranslationEngine(val label: String) {
     Api("API 翻译"),
 }
 
-/** Concrete service behind [TranslationEngine.Api]. */
 @Serializable
 enum class TranslationApiKind(val label: String) {
     @SerialName("mtran_server")
     MTranServer("MTranServer"),
 }
 
-/** Configuration for the API translation engine. */
 @Serializable
 @Immutable
 data class ApiTranslateState(
@@ -205,15 +163,7 @@ enum class PatchStrategy(val label: String, val value: PatchValidationFailureStr
     Failure("校验失败则中止", PatchValidationFailureStrategy.Failure),
 }
 
-/**
- * One category of rules inside [MCTPattern].
- *
- * [builtinToggle] / [filterToggle] mirror which switches the CLI supports:
- * - The built-in switch only matters once a custom rule file is set (off = custom rules
- *   only).
- * - With the filter switch off the whole category stops filtering, like the CLI's
- *   `--disable-filter-*` flags.
- */
+/** One rule category inside [MCTPattern]; [builtinToggle] needs a custom rule file, and [filterToggle] off mirrors `--disable-filter-*`. */
 enum class MCTPatternSlot(
     val label: String,
     val description: String,
@@ -229,7 +179,6 @@ enum class MCTPatternSlot(
     Cext("Cext 自定义规则", "按文件路径正则匹配的自定义提取规则"),
 }
 
-/** Configuration of one rule category: rule file plus the built-in and filter switches. */
 @Immutable
 data class MCTPatternEntry(
     val path: String = "",
@@ -237,12 +186,7 @@ data class MCTPatternEntry(
     val filtering: Boolean = true,
 )
 
-/**
- * UI state for [MCTPattern].
- *
- * Every construction goes through [mct.gui.services.composePattern]; the UI only edits the
- * entries held here.
- */
+/** UI state for [MCTPattern]; every construction goes through [mct.gui.services.composePattern]. */
 @Immutable
 data class MCTPatternState(
     val entries: Map<MCTPatternSlot, MCTPatternEntry> = emptyMap(),
@@ -332,13 +276,7 @@ data class TermExtractState(
     val extraPrompts: String = LLMTranslationPrompts.extraPrompts.orEmpty(),
 )
 
-/**
- * Fields of `mct kit convert`; the GUI hands them to the CLI rather than converting itself.
- *
- * [inputFormat] / [outputFormat] at [ConvertFormat.Auto] mean "infer from the extension", and the
- * CLI rejects an inferred output format when there is no output path to infer it from — which is
- * why batch mode requires an explicit [outputFormat].
- */
+/** Fields of `mct kit convert`, handed to the CLI; [ConvertFormat.Auto] is rejected without an output path, so batch mode needs an explicit [outputFormat]. */
 @Immutable
 data class ConvertToolState(
     val input: String = "",
@@ -354,10 +292,6 @@ data class ConvertToolState(
     val currentDirectory: String = "",
 )
 
-/**
- * Fields of the map tool; the decoded map itself is held by [mct.gui.state.MapToolController],
- * because the preview is rendered from that map's colors rather than from the last picked file.
- */
 @Immutable
 data class MapToolState(
     val input: String = "",
@@ -365,12 +299,7 @@ data class MapToolState(
     val imageFormat: MapImageFormat = MapImageFormat.Png,
 )
 
-/**
- * Outcome of one map tool action, shown inside the map tool's page.
- *
- * A snackbar is not an option there: the page is where the user is looking, and a confirmation or a
- * failure raised elsewhere would be easy to miss.
- */
+/** A snackbar would be hidden behind the map page's own scroll, so the outcome is shown in-page. */
 @Immutable
 data class MapToolStatus(val text: String, val error: Boolean = false)
 
@@ -389,10 +318,7 @@ data class ToolboxState(
     val poolKind: RunMode = RunMode.Region,
     val poolSimply: Boolean = false,
     val mappingInput: String = "mappings.json",
-    /**
-     * `--data-version` of the text-pool and replace-all tools. Unlike the translate page, blank
-     * assumes the newest version, matching those commands' `Int.MAX_VALUE` default.
-     */
+    /** `--data-version` of the pool/replace tools; unlike the translate page, blank assumes the newest version (`Int.MAX_VALUE`). */
     val dataVersion: String = "",
     val mtlxInput: String = "translation.mtlx",
     val mtlxSource: MtlxSource = MtlxSource.Pool,
@@ -401,10 +327,8 @@ data class ToolboxState(
     val commandInput: String = "",
     val commandPatterns: MCTPatternState = MCTPatternState(),
     val commandResult: String = "",
-    /** Fields of the text-component preview; the parsed component itself is derived from these. */
     val componentInput: String = "",
     val componentFormat: ComponentFormat = ComponentFormat.Auto,
-    /** Fields of the resolved-rule dump, mirroring the extraction tab's mode + rule editor. */
     val patternMode: RunMode = RunMode.Region,
     val patternPatterns: MCTPatternState = MCTPatternState(),
     val patternResult: String = "",

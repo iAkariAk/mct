@@ -18,20 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * The shared "function area": one card that shows a catalogue of functions and morphs into the page
- * behind whichever one is selected.
- *
- * It is the single presentation primitive for a surface a user can switch around inside — the
- * project workspace's sections and the toolbox's tools are both this, so a new destination only has
- * to name its functions and their pages. The morph is Material's "fade through": the two contents
- * are not spatially related, so nothing slides, and a slide would spend most of the animation
- * clipped by the card's own rounded edge.
- *
- * [selected] is the function whose page is shown, or `null` for the catalogue. Keeping it in the
- * caller's state rather than inside this composable is what lets the selection survive a tab
- * switch.
- */
+/** Shared function surface: catalogue and page morph; [selected] lives in caller state to survive tab switches, and a slide would clip on the rounded edge. */
 @Composable
 fun <K> FunctionArea(
     selected: K?,
@@ -59,10 +46,7 @@ fun <K> FunctionArea(
     }
 }
 
-/**
- * The tonal card every function area sits on, and the surface the single-function tabs use as well,
- * so a page reads the same wherever it is shown.
- */
+/** Tonal card shared by function areas and single-function tabs, so a page looks the same anywhere. */
 @Composable
 fun FunctionSurface(
     modifier: Modifier = Modifier,
@@ -76,9 +60,6 @@ fun FunctionSurface(
     )
 }
 
-/**
- * Header of a function's page: the way back to the catalogue, the function's name, and what it does.
- */
 @Composable
 fun FunctionPageHeader(
     title: String,
@@ -142,13 +123,6 @@ private fun FunctionAccent.contentColor(): Color = when (this) {
     FunctionAccent.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/**
- * Everything one function card shows.
- *
- * [detail] is the machine-readable line under the description — a file path, or the fields a tool
- * asks for — and [badge] a short count or state. Both are optional: a card with neither is the same
- * card, just shorter.
- */
 @Immutable
 data class FunctionCardSpec<K>(
     val key: K,
@@ -160,7 +134,6 @@ data class FunctionCardSpec<K>(
     val accent: FunctionAccent = FunctionAccent.Secondary,
 )
 
-/** A titled group of functions inside a catalogue. */
 @Immutable
 data class FunctionGroupSpec<K>(
     val title: String,
@@ -169,14 +142,7 @@ data class FunctionGroupSpec<K>(
     val cards: List<FunctionCardSpec<K>>,
 )
 
-/**
- * A grouping of function cards: the group's header, then the grid.
- *
- * [twoColumnWidth] is where a second column starts to fit; a card keeps its content height with
- * [minCardHeight] as the floor. A caller that shares the available height between rows — the project
- * dashboard — uses [FunctionGrid] directly instead, because it has to derive the row height from the
- * column count itself.
- */
+/** Group header plus grid; height-sharing callers use [FunctionGrid] directly to derive row height. */
 @Composable
 fun <K> FunctionGroupBlock(
     spec: FunctionGroupSpec<K>,
@@ -194,8 +160,7 @@ fun <K> FunctionGroupBlock(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // The width is what decides the column count, and a catalogue is normally inside a scrolling
-        // column: only the height is unbounded there, so measuring the width here is safe.
+        // Only the height is unbounded inside a scrolling column, so measuring the width here is safe.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             FunctionGrid(
                 cards = spec.cards,
@@ -207,14 +172,7 @@ fun <K> FunctionGroupBlock(
     }
 }
 
-/**
- * Grid of function cards.
- *
- * One column until a card can carry its title, its detail line and its badge without ellipsising the
- * grown ones, two after that, and never a third — a third column wraps every card's title. The
- * column count is the caller's, because a caller that fills the available height has to derive the
- * row height from the same number.
- */
+/** Two columns only once a card fits title, detail and badge, never three (a third wraps every title); the caller supplies the count to derive row height. */
 @Composable
 fun <K> FunctionGrid(
     cards: List<FunctionCardSpec<K>>,
@@ -269,9 +227,7 @@ private fun <K> FunctionCard(
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                // The badge shares the title line instead of holding a column of its own: as a
-                // sibling of the text block it cost ~64dp on every card, which is what left the
-                // description wrapping mid-word on a narrow window.
+                // Badge on the title line, not as a sibling: a separate column cost ~64dp per card and left the description wrapping mid-word on narrow windows.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

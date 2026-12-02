@@ -21,35 +21,20 @@ import mct.gui.services.themeSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Debounce window for auto-saving settings: write this long after editing stops. */
 private val AUTO_SAVE_DEBOUNCE = 3.seconds
 
-/**
- * Reads and writes the persisted UI fields under `~/.mct/`.
- *
- * This is where the boundary sits: disk IO, deduplication against the last written snapshot,
- * and debouncing after editing stops. Other modules only touch settings through [snapshot],
- * [load] and [autoSave].
- */
+/** Owns persisted UI settings under `~/.mct/`: the disk IO, deduplication against the last write, and debouncing. */
 class SettingsController(
     private val logs: LogConsoleState,
     private val translation: TranslationController,
 ) {
-    /** Last snapshot successfully written to disk; guards no-op auto-saves. */
     private var lastSaved: ApiSettings? = null
     private var lastSavedTheme: ThemeSettings? = null
 
-    /**
-     * The API-relevant slice of UI state that would be persisted.
-     *
-     * [derivedStateOf] caches the value: unrelated translate-panel edits recompute it but do not
-     * invalidate observers, so auto-save keeps counting down instead of restarting on every
-     * keystroke anywhere in the panel.
-     */
+    /** [derivedStateOf] caches the value, so unrelated edits recompute it without invalidating observers and the debounce keeps counting. */
     private val apiSnapshot = derivedStateOf { snapshot() }
     private val themeSnapshot = derivedStateOf { themeSnapshotOf() }
 
-    /** The snapshot of current UI state that would be persisted. */
     fun snapshot() = ApiSettings(
         apiUrl = translation.state.apiUrl,
         model = translation.state.model,
@@ -70,7 +55,6 @@ class SettingsController(
         isRainbowTheme = GuiSettings.isRainbowTheme,
     )
 
-    /** Load settings from disk and apply them to UI state. */
     suspend fun load() = withContext(ioDispatcher) {
         val saved = apiSetting.loadOrNull()
         if (saved == null && apiSetting.exists()) {
@@ -101,20 +85,14 @@ class SettingsController(
             GuiSettings.isRainbowTheme = themeSettings.isRainbowTheme
             lastSaved = snapshot()
             lastSavedTheme = themeSnapshotOf()
-            // Only when a file was really read: on a first run, or after a failed read reported
-            // above, the values came from defaults and saying otherwise would be misleading.
+            // Only after a real read: on a first run or a failed read the values are defaults, so saying "loaded" would mislead.
             if (saved != null && (api.apiUrl.isNotBlank() || api.apiToken.isNotBlank())) {
                 logs.add(LogEntry(null, "已加载 API 设置 (${apiSetting.path})"))
             }
         }
     }
 
-    /**
-     * Auto-save: write to disk once a snapshot has been stable for [debounce].
-     *
-     * Started from composition; the first snapshot is skipped so startup writes nothing.
-     * [debounce] is a test seam: production always uses [AUTO_SAVE_DEBOUNCE].
-     */
+    /** The first snapshot is skipped so startup writes nothing; [debounce] is a test seam. */
     @OptIn(FlowPreview::class)
     suspend fun autoSave(debounce: Duration = AUTO_SAVE_DEBOUNCE) {
         snapshotFlow { apiSnapshot.value to themeSnapshot.value }
@@ -122,9 +100,7 @@ class SettingsController(
             .distinctUntilChanged()
             .debounce(debounce)
             .collect {
-                // The emission only says "something changed"; the payload is read at write time. A
-                // debounced value can be older than an edit made just before the window was closed,
-                // and writing that older snapshot after [flush] would undo the edit.
+                // Read the payload at write time: a debounced value can predate an edit, and writing it after [flush] would undo that edit.
                 val api = snapshot()
                 val theme = themeSnapshotOf()
                 if (!save(api)) {
@@ -136,13 +112,7 @@ class SettingsController(
             }
     }
 
-    /**
-     * Write the pending snapshot now, without waiting for [AUTO_SAVE_DEBOUNCE].
-     *
-     * Called when the application is closing: an edit made just before the window is closed would
-     * otherwise sit in the debounce window and never reach disk, which loses every setting the user
-     * changed in the last few seconds.
-     */
+    /** Called on close: an edit made inside the debounce window would otherwise never reach disk. */
     suspend fun flush() {
         save(snapshot())
         saveTheme(themeSnapshotOf())
@@ -151,7 +121,6 @@ class SettingsController(
     /** Serialises the api/theme writes, so a stale snapshot cannot land after a newer one. */
     private val writeLock = Mutex()
 
-    /** Write [settings], skipping when it equals the last successfully written snapshot. */
     private suspend fun save(settings: ApiSettings): Boolean = writeLock.withLock {
         if (settings == lastSaved) return@withLock true
         val saved = withContext(ioDispatcher) { apiSetting.save(settings) }

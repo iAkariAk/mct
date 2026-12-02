@@ -49,7 +49,6 @@ fun TermExtractPanel(
     ) { file: PlatformFile? -> file?.let { onStateChange(currentState.copy(existingTermPath = platformPathOf(it))) } }
 
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // ── Header ───────────────────────────────────────────────
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f),
@@ -74,7 +73,6 @@ fun TermExtractPanel(
             }
         }
 
-        // ── Input / output ───────────────────────────────────────
         SectionTitle("输入 / 输出", Icons.Outlined.FolderOpen)
 
         PathRow(
@@ -98,7 +96,6 @@ fun TermExtractPanel(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
-        // ── Extraction options ───────────────────────────────────
         SectionTitle("提取选项", Icons.AutoMirrored.Outlined.TextSnippet)
 
         Surface(
@@ -108,7 +105,6 @@ fun TermExtractPanel(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Target language
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -160,7 +156,6 @@ fun TermExtractPanel(
                     onValueChange = { onStateChange(currentState.copy(extraPrompts = it)) },
                 )
 
-                // Existing term table
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -189,7 +184,6 @@ fun TermExtractPanel(
 
         Spacer(Modifier.height(4.dp))
 
-        // ── Actions ──────────────────────────────────────────────
         ActionButton(
             label = "开始术语提取",
             running = isRunning,

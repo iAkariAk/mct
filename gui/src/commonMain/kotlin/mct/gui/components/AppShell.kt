@@ -15,48 +15,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mct.gui.model.Tab
 
-/** Window height below which the console gets no room of its own. */
 private val CompactHeight = 480.dp
 
-/** Width at which a window has room for the side rail instead of a bottom bar. */
 private val RailWidth = 600.dp
 
-/** Smallest page the shell keeps when the console is expanded. */
 private val MinPageHeight = 200.dp
 
-/** Smallest console that is still usable. */
 private val MinConsoleHeight = 96.dp
 
-/** Height a bottom bar takes from the window. */
 private val SuiteBarHeight = 80.dp
 
-/**
- * Navigation shape for a window.
- *
- * Height is decided first: a short window gets a bottom bar whatever its width, because a rail needs
- * height it does not have. A narrow window gets the compact bar with its icon over label; a wider
- * one the medium bar with the icon beside the label. Past [RailWidth] the standard rail takes over,
- * which carries all seven destinations within the spec's range.
- */
+/** Height first because a rail needs height a short window lacks; width then picks compact (icon over label), medium (icon beside), or the rail. */
 internal fun navigationSuiteTypeFor(width: Dp, height: Dp): NavigationSuiteType = when {
     height < CompactHeight -> NavigationSuiteType.ShortNavigationBarMedium
     width < RailWidth -> NavigationSuiteType.ShortNavigationBarCompact
     else -> NavigationSuiteType.NavigationRail
 }
 
-/**
- * Navigation area that follows the window instead of the platform.
- *
- * Destinations go through the library's navigation suite ([NavigationArea]), so the navigation is the
- * Material 3 Expressive component for the window's size class: a short navigation bar on a
- * phone-shaped window and the standard rail on a desktop one, each with its own indicators, motion
- * and colours.
- *
- * The bar scrolls, because the specification caps a navigation bar at five destinations and this app
- * has seven; the rail takes all of them, since the same spec allows three to seven there. The token
- * readout and the console toggle are chrome rather than destinations, so they sit in the title bar:
- * anything appended to this bar would be off screen on a phone, because the bar scrolls.
- */
+/** A short bar on phone-shaped windows, the library's rail on desktop; seven destinations exceed the spec's five-bar cap, so the bar scrolls. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppShell(
@@ -79,9 +55,7 @@ internal fun AppShell(
         val paneSpace = (maxHeight - barHeight).coerceAtLeast(0.dp)
         val showConsole = consoleVisible && paneSpace >= MinPageHeight + MinConsoleHeight
 
-        // Fade the bar with the library's own visibility animation rather than a second one: the
-        // scaffold already slides it out for its `Hidden` state (the console taking the whole height
-        // is the case that uses it), so tying the alpha to the same driver keeps the two in step.
+        // Reuse the scaffold's own visibility driver: it already slides the bar out for `Hidden` (console taking the whole height), so alpha and slide stay in step.
         val barAlpha by animateFloatAsState(
             targetValue = if (scaffoldState.targetValue == NavigationSuiteScaffoldValue.Hidden) 0f else 1f,
             animationSpec = motionScheme.defaultEffectsSpec(),

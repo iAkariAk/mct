@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The AI translation and the official-language download are network calls, and the API panel
-         lists models on open, so the app is useless offline. -->
+    <!-- Translation and language download are network calls; the API panel lists models on open. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- The app edits files the user picks anywhere on the device and runs the CLI on those real
-         paths, so it asks for all-files access rather than copying each pick into app storage.
-         `MANAGE_EXTERNAL_STORAGE` is a restricted permission on Google Play; this build is for
-         sideloading. -->
+    <!-- Services open picked paths directly, so the app needs all-files access. Restricted on Play;
+         this build is sideloaded. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"

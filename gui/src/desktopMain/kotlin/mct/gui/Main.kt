@@ -10,13 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -32,7 +27,6 @@ import mct.gui.window.applyNativeWindowFrame
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
 import java.awt.Dimension
-import androidx.compose.ui.platform.LocalUriHandler
 
 /** Ctrl+F (Cmd+F on macOS) opens the console find bar, as it does in a browser. */
 private fun KeyEvent.isFindShortcut(): Boolean =
@@ -48,8 +42,7 @@ fun main() {
         val state = rememberWindowState(size = DpSize(820.dp, 760.dp))
         val exitScope = rememberCoroutineScope()
 
-        // Closing writes the settings that are still inside the auto-save debounce window; without
-        // it, anything edited in the last few seconds before closing is silently dropped.
+        // Closing flushes settings still inside the auto-save debounce window; otherwise recent edits are silently dropped.
         val requestClose: () -> Unit = remember(vm, exitScope) {
             {
                 exitScope.launch {
@@ -76,8 +69,7 @@ fun main() {
                 }
             },
         ) {
-            // Restores a real native frame under Compose's own chrome, so the window manager
-            // animates maximize/restore/minimize again. Windows only; a no-op elsewhere.
+            // Restores a real native frame under Compose's chrome so the window manager animates maximize/restore; Windows only.
             DisposableEffect(window) {
                 applyNativeWindowFrame(window)
                 onDispose { }
@@ -87,8 +79,7 @@ fun main() {
                 window.minimumSize = Dimension(400, 300)
             }
 
-            // Maximized the window covers the work area edge to edge, so the corner radius would
-            // only carve transparent notches out of the desktop. Floating keeps it.
+            // Maximized covers the work area edge to edge, so the corner radius would carve transparent notches; floating keeps it.
             val windowShape =
                 if (state.placement == WindowPlacement.Maximized) RectangleShape else MaterialTheme.shapes.medium
             val uriHandler = LocalUriHandler.current

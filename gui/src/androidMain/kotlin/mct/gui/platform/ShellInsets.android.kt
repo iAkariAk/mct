@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 
-/**
- * The gesture/navigation bar, which the app owns because the activity is edge to edge.
- *
- * Only the bottom: the status bar's inset is the top bar's business, and it applies it itself.
- */
+/** Bottom inset only: the activity is edge to edge, and the top bar applies the status-bar inset itself. */
 @Composable
 actual fun shellBottomInsetPadding(): PaddingValues = WindowInsets.navigationBars.asPaddingValues()

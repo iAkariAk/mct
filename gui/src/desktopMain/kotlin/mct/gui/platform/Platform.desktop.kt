@@ -6,17 +6,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import okio.Path
 import okio.Path.Companion.toPath
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.*
 
 /** Desktop's settings live beside the user's home, as the CLI docs describe. */
 actual val settingsDirectory: Path get() = "${System.getProperty("user.home")}/.mct/".toPath()
 
-/** Relative paths the user types resolve against the process working directory. */
 actual val appWorkingDirectory: String get() = System.getProperty("user.dir")
 
 actual val supportsWallpaperTheme: Boolean get() = true
@@ -32,8 +26,7 @@ private val isWindows = System.getProperty("os.name").orEmpty().startsWith("Wind
 actual fun revealInFileExplorer(path: String): Boolean = runCatching {
     val file = java.io.File(path)
     if (isWindows) {
-        // Explorer selects the file when it is given `/select,<path>`; handing it the file itself
-        // would open the file instead of showing where it is.
+        // Explorer needs `/select,<path>`; handing it the file itself would open the file instead.
         val argument = if (file.isDirectory) file.path else "/select,${file.path}"
         ProcessBuilder("explorer.exe", argument)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -44,18 +37,12 @@ actual fun revealInFileExplorer(path: String): Boolean = runCatching {
     }
 }.isSuccess
 
-/**
- * Decode the image and reduce it to at most [maxSize] on its longest side.
- *
- * Skia scales while decoding into the small destination bitmap, so a 4K wallpaper never allocates
- * its full-resolution pixel buffer. KMPalette then picks the swatch the way the theme code expects.
- */
+/** Skia scales into the destination bitmap while decoding, so a 4K wallpaper never allocates its full pixel buffer. */
 actual suspend fun decodeImagePixels(path: String, maxSize: Int): ImageSamples? =
     withContext(ioDispatcher) {
         try {
             val bytes = platformFileSystem.read(path.toPath()) { readByteArray() }
-            // Skiko holds native memory (a full-size decode is tens of megabytes each), so the
-            // images are closed here instead of waiting for the GC to run their cleaners.
+            // Skiko holds native memory (a full-size decode is tens of MB), so images are closed here instead of awaiting GC.
             Image.makeFromEncoded(bytes).use { src ->
                 val scale = minOf(1f, maxSize.toFloat() / maxOf(src.width, src.height))
                 val sw = (src.width * scale).toInt().coerceAtLeast(1)
@@ -92,14 +79,12 @@ actual suspend fun loadWallpaperPixels(maxSize: Int): ImageSamples? =
 private fun wallpaperPathOrNull(): String? {
     val userHome = System.getProperty("user.home")
 
-    // Windows
     val appData = System.getenv("APPDATA")
     for (base in listOfNotNull(appData, "$userHome\\AppData\\Roaming")) {
         val candidate = "$base\\Microsoft\\Windows\\Themes\\TranscodedWallpaper"
         if (java.io.File(candidate).exists()) return candidate
     }
 
-    // Linux
     try {
         val proc = Runtime.getRuntime().exec(
             arrayOf("gsettings", "get", "org.gnome.desktop.background", "picture-uri")
@@ -110,7 +95,6 @@ private fun wallpaperPathOrNull(): String? {
     } catch (_: Exception) {
     }
 
-    // macOS
     for (name in listOf("desktop.jpg", "Background.png", "Wallpaper.jpg")) {
         val path = "$userHome/Library/Application Support/Dock/$name"
         if (java.io.File(path).exists()) return path

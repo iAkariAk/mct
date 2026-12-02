@@ -28,19 +28,8 @@ import mct.gui.model.LogEntry
 import mct.gui.state.LogConsoleState
 import mct.gui.util.findPathLinks
 
-/** Pane height below which the console header gives way to [CompactConsoleControls]. */
 private val CompactHeaderHeight = 140.dp
 
-/**
- * Console log panel with filter controls, a find bar and reasoning viewer access.
- *
- * Displays a filtered list of log entries with level-based coloring. Supports filtering by
- * [LoggerLevel], searching the visible entries (Ctrl+F or the magnifier button) and following the
- * newest line while it is not being scrolled.
- *
- * Paths that exist on disk are rendered as links; clicking one reveals the file in the platform
- * file manager through [onOpenPath].
- */
 @Composable
 fun LogConsole(
     logs: LogConsoleState,
@@ -68,8 +57,7 @@ fun LogConsole(
             }
     }
 
-    // Keyed by the newest entry's sequence, not the list size: the ring buffer keeps `size`
-    // pinned at its cap, which would freeze follow mode after 5000 lines.
+    // Keyed by sequence, not size: the ring buffer pins the list at its cap, freezing follow after 5000 lines.
     LaunchedEffect(visibleLogLines.lastOrNull()?.sequence, followLatest) {
         if (followLatest && visibleLogLines.isNotEmpty()) {
             isAutoScrolling = true
@@ -82,9 +70,7 @@ fun LogConsole(
         }
     }
 
-    // Ctrl+F bumps the request counter, so an already open bar is re-focused instead of ignored.
-    // The request itself lives inside the bar: the field only exists while the bar is visible, and
-    // requesting focus for a field that is not composed yet throws.
+    // Request lives inside the bar because focusing a not-yet-composed field throws; Ctrl+F bumps the counter to re-focus.
     val currentHit = logs.currentHit
     LaunchedEffect(currentHit, logs.searchVisible) {
         val hit = currentHit ?: return@LaunchedEffect
@@ -104,15 +90,13 @@ fun LogConsole(
         }
     }
 
-    // The pane height comes from the layout rather than from `BoxWithConstraints`: constraining
-    // this column's children to the pane's maximum height would clip the log filter's own popup.
+    // Height from layout, not `BoxWithConstraints`: constraining children to the pane max would clip the log filter's popup.
     val density = LocalDensity.current
     var paneHeight by remember { mutableStateOf(0.dp) }
     val measureModifier = remember(density) {
         Modifier.onSizeChanged { size -> paneHeight = with(density) { size.height.toDp() } }
     }
-    // Below this the header would be most of the pane, so it collapses and its buttons move into
-    // the log surface's own top-right corner.
+    // Below this the header would be most of the pane, so it collapses to a corner overlay.
     val compact = paneHeight in 1.dp..<CompactHeaderHeight
 
     Column(modifier = modifier.fillMaxSize().then(measureModifier)) {
@@ -182,7 +166,6 @@ fun LogConsole(
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (compact) {
-                    // The header is gone, so its controls move over the log surface.
                     Box(Modifier.align(Alignment.TopEnd)) {
                         CompactConsoleControls(
                             logs = logs,
@@ -223,7 +206,6 @@ fun LogConsole(
                     }
                 }
 
-                // The find bar and the "back to newest" button share the top-right corner.
                 Column(modifier = Modifier.align(Alignment.TopEnd)) {
                     ConsoleFindBar(
                         logs = logs,
@@ -232,7 +214,6 @@ fun LogConsole(
                     AnimatedVisibility(
                         visible = visibleLogLines.isNotEmpty() && !followLatest,
                         modifier = Modifier.align(Alignment.End),
-                        // Match the motion scheme used by every other surface in the app.
                         enter = fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
                             scaleIn(animationSpec = motionScheme.defaultSpatialSpec()),
                         exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
@@ -260,12 +241,7 @@ fun LogConsole(
     }
 }
 
-/**
- * The console header's controls, for panes too short to hold the header itself.
- *
- * A separate row rather than the same one shrunk: on a 96dp pane the header is two thirds of the
- * visible lines, so the title is dropped and only the buttons stay, over the log surface.
- */
+/** A separate row because on a 96dp pane the header would be two thirds of the visible lines. */
 @Composable
 private fun CompactConsoleControls(
     logs: LogConsoleState,
@@ -301,11 +277,6 @@ private fun CompactConsoleControls(
     }
 }
 
-/**
- * Browser-style find bar: a query field, the focused hit counter and up/down/close buttons.
- *
- * The query lives in [LogConsoleState], so the bar itself holds no state beyond focus.
- */
 @Composable
 private fun ConsoleFindBar(
     logs: LogConsoleState,
@@ -325,8 +296,7 @@ private fun ConsoleFindBar(
         exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
             scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.96f),
     ) {
-        // Inside the animated content, so the field being focused is attached: this only composes
-        // once the bar is visible, and every Ctrl+F re-runs it through the bumped request counter.
+        // Inside animated content so the field is attached; every Ctrl+F re-runs this via the bumped counter.
         LaunchedEffect(logs.searchFocusRequest) { focusRequester.requestFocus() }
         Surface(
             shape = MaterialTheme.shapes.medium,
@@ -340,8 +310,7 @@ private fun ConsoleFindBar(
             ) {
                 Box(
                     modifier = Modifier
-                        // The query field and the buttons share the bar, so the field takes what is
-                        // left instead of a fixed 160dp that overflows a narrow console.
+                        // Takes the free space; a fixed width overflows a narrow console.
                         .weight(1f, fill = false)
                         .widthIn(min = 72.dp, max = 240.dp)
                         .onPreviewKeyEvent { event -> onFindBarKey(logs, event) }
@@ -399,7 +368,6 @@ private fun ConsoleFindBar(
     }
 }
 
-/** Enter/Shift+Enter step through the hits, Escape closes the bar — as in a browser find bar. */
 private fun onFindBarKey(logs: LogConsoleState, event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     return when (event.key) {
@@ -417,10 +385,6 @@ private fun onFindBarKey(logs: LogConsoleState, event: KeyEvent): Boolean {
     }
 }
 
-/**
- * One console line. The annotated text is remembered per entry because a row is
- * recomposed whenever anything above it in the list changes.
- */
 @Composable
 private fun LogRow(
     entry: LogEntry,
@@ -431,9 +395,7 @@ private fun LogRow(
 ) {
     // Resolving paths stats the filesystem, so it is cached per message; entry text never changes.
     val links = remember(entry.message) { findPathLinks(entry.message) }
-    // The callback is read through a stable indirection and kept out of the keys below: the caller
-    // builds it inline, so its identity changes whenever the console recomposes, and keying the text
-    // on it would rebuild every visible line — annotated string and layout — for each log batch.
+    // Caller builds onOpenPath inline, so read it via rememberUpdatedState outside the keys or every line rebuilds per batch.
     val latestOpenPath by rememberUpdatedState(onOpenPath)
     val openPath: (String) -> Unit = remember { { path -> latestOpenPath(path) } }
     val text = remember(entry, colors, links, hits, currentHit) {

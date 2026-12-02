@@ -4,13 +4,12 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 import mct.model.patch.PathKind
 
-/** Working directory name the CLI creates a project in, i.e. the parent of a project root. */
+/** Working directory name the CLI created the project in, i.e. the parent of a project root. */
 @Serializable
 @Immutable
 data class ProjectHistoryEntry(
     val name: String,
     val directory: String,
-    /** Epoch millis of the last open, used to order the overview list and to show "最近打开". */
     val lastOpenedAt: Long = 0L,
 )
 
@@ -25,26 +24,13 @@ enum class ProjectTranslationEngine(val key: String, val label: String) {
     Api("api", "API"),
 }
 
-/**
- * A text table of a project: the two editable key→value files the CLI reads and writes, plus the
- * read-only pool of texts that have no translation yet.
- *
- * `ProjectController.editorOf` returns an editor only for the two tables, which is what the pages
- * use to decide whether editing is offered.
- */
+/** A project text table: one of the two editable key→value files, or the read-only pool of texts that have no translation yet. */
 enum class ProjectTextFile(
     val title: String,
     val description: String,
     val defaultPath: String,
-    /** Hint under the page title; also tells how the file is produced. */
     val producer: String,
-    /**
-     * What a `null` value means here.
-     *
-     * In `mappings.json` a `null` is not "untranslated": it is an explicit instruction to keep the
-     * original text, which is why such a text is missing from neither the mapping nor
-     * `missing.json`. The pool does not have values at all, so its rows are simply still pending.
-     */
+    /** What a `null` value means: in `mappings.json` an explicit "keep the original", not "untranslated"; the pool has no values, so its rows are simply pending. */
     val emptyValueLabel: String,
 ) {
     Mappings(
@@ -70,10 +56,6 @@ enum class ProjectTextFile(
     ),
 }
 
-/**
- * Which page the project function area shows. [Dashboard] is the function cards; the other entries
- * that carry a [textFile] render that file's list page.
- */
 enum class ProjectSection(val textFile: ProjectTextFile? = null) {
     Dashboard(),
     Config(),
@@ -82,10 +64,6 @@ enum class ProjectSection(val textFile: ProjectTextFile? = null) {
     Terms(ProjectTextFile.Terms),
 }
 
-/**
- * The project actions pinned under the function area, one per `mct project` subcommand the GUI
- * runs. [cancelLabel] is what the action collapses into while it is running.
- */
 enum class ProjectAction(val label: String, val cancelLabel: String) {
     Update("更新", "取消更新"),
     Check("缺失检查", "取消检查"),
@@ -96,7 +74,7 @@ enum class ProjectAction(val label: String, val cancelLabel: String) {
     Patch("补丁", "取消补丁"),
 }
 
-/** Contents of the "new project" dialog. Held in the controller so switching tabs does not lose it. */
+/** "New project" dialog contents; held in the controller so switching tabs keeps them. */
 @Immutable
 data class ProjectInitForm(
     val directory: String = "",
@@ -105,29 +83,15 @@ data class ProjectInitForm(
     val engine: ProjectTranslationEngine = ProjectTranslationEngine.Ai,
 )
 
-/**
- * One row of the mapping views.
- *
- * `target == null` means the text has no mapping yet: that is what `missing.json` holds, so both
- * mapping views render the same list type.
- */
+/** One mapping-view row; `target == null` means the text only exists in `missing.json`, so both views render the same list type. */
 @Immutable
 data class ProjectTextEntry(val source: String, val target: String?)
 
-/**
- * A uniform view of one extraction-pattern category of `mct.toml`.
- *
- * The CLI stores these in three shapes (`PatternWithBuiltin<Set<String>>`, a bare `Set<String>` for
- * command regex and a `List<String>` for cext); the editor only ever needs the path list plus
- * whether the builtin set stays in play.
- */
+/** Uniform view of a `mct.toml` pattern category; the CLI stores these in three shapes but the editor needs only the paths and whether the builtin set stays in play. */
 @Immutable
 data class ProjectPatternPaths(val paths: List<String> = emptyList(), val hasBuiltin: Boolean = true)
 
-/**
- * One extraction-pattern category of `mct.toml`: its key in the file, a label, and the hint the
- * editor shows for it — the CLI's own comment on the key, in Chinese.
- */
+/** One `mct.toml` extraction-pattern category; [hint] is the CLI's own comment on the key. */
 enum class ProjectPatternSlot(
     val key: String,
     val label: String,
@@ -177,7 +141,6 @@ enum class ProjectPatternSlot(
     ),
 }
 
-/** The two `patch.kind` values, labelled for the button group. */
 val PathKind.label: String
     get() = when (this) {
         PathKind.Immediate -> "立即求值"

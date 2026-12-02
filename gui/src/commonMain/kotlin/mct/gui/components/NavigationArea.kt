@@ -28,25 +28,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mct.gui.model.Tab
 
-/** Width of the fading edge that hints at the destinations off-screen. */
 private val EdgeFadeWidth = 28.dp
 
-/** Corner radius of the floating bottom bar. */
 private val BarShape = RoundedCornerShape(24.dp)
 
-/** Gap between the rounded bar and the window edges. */
 private val BarMargin = 12.dp
 
-/**
- * Insets for the bar's own layout.
- *
- * Zero, not the library's system-bar default: the bar is a rounded surface floating [BarMargin] clear
- * of the window edge, so padding it for the system bars again would lift its items off a surface that
- * already stops short of them.
- */
+/** Zero, not the library's system-bar default: the bar already floats [BarMargin] clear of the edge, so inset padding would detach its items. */
 private val NoBarInsets = WindowInsets(0, 0, 0, 0)
 
-/** Destination icons, in [Tab] order their own case handles. */
 private fun navItemIcon(tab: Tab): ImageVector = when (tab) {
     Tab.Extract -> Icons.Outlined.Search
     Tab.Translate -> Icons.Outlined.Translate
@@ -57,20 +47,7 @@ private fun navItemIcon(tab: Tab): ImageVector = when (tab) {
     Tab.Toolbox -> Icons.Outlined.Handyman
 }
 
-/**
- * The navigation area: the destinations in the Material component the window has room for, and the
- * page beside or above them.
- *
- * The placement comes from [NavigationSuiteScaffoldLayout] — the composition-side form of the
- * scaffold, which takes the navigation component as a slot. Building the bar ourselves is what the
- * old `LocalShortNavigationBarOverride` used to do, and it is still what this app needs: the bar
- * scrolls, because the specification caps a bar at five destinations and there are seven, and only a
- * bar this app lays out itself can be centred on the selected destination. A rail takes all seven,
- * which is inside the spec's three-to-seven range, so it is the library's own.
- *
- * A rail keeps the library's shape. A bar does not: it is a rounded surface floating clear of the
- * window edge, which the library has no parameter for.
- */
+/** The library's rail, but a custom bottom bar: seven destinations exceed the five-bar cap, so it scrolls, centres the selection, and floats as a rounded surface. */
 @Composable
 internal fun NavigationArea(
     suiteType: NavigationSuiteType,
@@ -93,8 +70,6 @@ internal fun NavigationArea(
                     tabs = tabs,
                     selectedTab = selectedTab,
                     onTabSelected = onTabSelected,
-                    // The compact bar stacks its icon over the label, the medium one puts the icon
-                    // beside it; that is the same split the library makes for these two types.
                     iconPosition = if (suiteType == NavigationSuiteType.ShortNavigationBarMedium) {
                         NavigationItemIconPosition.Start
                     } else {
@@ -127,20 +102,7 @@ internal fun NavigationArea(
     )
 }
 
-/**
- * The bar's destinations as a horizontally scrolling row.
- *
- * It has to be built here rather than by [NavigationSuiteScaffoldLayout]: the bar's equal-weight
- * measure policy lays out against its incoming constraints, so a scroll modifier on the bar itself —
- * which passes `Constraints.Infinity` — makes it emit `Size(Int.MAX_VALUE, …)` and throw. The bar
- * therefore keeps a bounded width and only the row inside it scrolls.
- *
- * The selection pill is one shared surface behind the whole row ([BarSelectionPill]) rather than the
- * library's per-item indicator: a pill anchored to an item can only cross-fade, whereas a shared one
- * springs from the old destination to the new, and it can cover the label, which the library's
- * icon-sized indicator cannot. The library's own is suppressed with a transparent indicator colour
- * so the two do not both draw.
- */
+/** The scroll row lives inside the bar: scrolling the bar itself passes `Constraints.Infinity` to its equal-weight measure and throws; one shared pill surface springs between destinations and spans the label. */
 @Composable
 private fun ScaffoldingNavigationBar(
     tabs: List<Tab>,
@@ -154,40 +116,30 @@ private fun ScaffoldingNavigationBar(
     val selectedIndex = tabs.indexOf(selectedTab).takeIf { it >= 0 }
     val containerColor = MaterialTheme.colorScheme.surface
 
-    // Selecting from anywhere else must still bring the destination on screen, or the bar would show
-    // a selection the user cannot see.
+    // Selecting from elsewhere must bring the destination on screen; centre it so the neighbours stay visible and the scroll is discoverable.
     LaunchedEffect(selectedTab, tabs) {
         if (selectedIndex == null) return@LaunchedEffect
         val viewport = scrollState.viewportSize
         if (viewport <= 0) return@LaunchedEffect
         val itemPx = with(density) { BarItemWidth.roundToPx() }
         val maxScroll = (tabs.size * itemPx - viewport).coerceAtLeast(0)
-        // Centre the selection rather than left-aligning it: the neighbouring destinations stay
-        // visible, which is what makes the scroll discoverable.
         val target = (selectedIndex * itemPx - (viewport - itemPx) / 2).coerceIn(0, maxScroll)
         scrollState.animateScrollTo(target)
     }
 
-    // A fade is only honest where the row actually continues; an edge with nothing beyond it would
-    // dim a destination for no reason.
+    // A fade is only honest where the row actually continues.
     val moreToStart by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
     val moreToEnd by remember(scrollState) {
         derivedStateOf { scrollState.value < scrollState.maxValue }
     }
 
-    // The pill is animated on the composition side (an `Animatable` cannot live in a draw lambda);
-    // the row supplies the draw pass, which already carries the scroll translation.
+    // The pill is animated on the composition side (an `Animatable` cannot live in a draw lambda).
     val pill = rememberBarPill(selectedIndex)
 
-    // Centred while every destination fits — a landscape phone or a tablet — and pinned to the start
-    // once they do not, which is the side a scrolling row exposes.
+    // Centred while every destination fits; pinned to the start once they scroll.
     val rowAlignment = if (scrollState.maxValue > 0) Alignment.CenterStart else Alignment.Center
 
-    // The gradients are built once per width and colour rather than per frame inside the draw pass:
-    // a `Brush.horizontalGradient` allocates a colour array and a shader, which per-frame would be
-    // pure churn for a static gradient. The width is the constant `EdgeFadeWidth`, resolved through
-    // the density alone — reading it from the measured size would feed a size listener back into the
-    // modifier that produced the size.
+    // Built once per width/colour: a `Brush.horizontalGradient` allocates a colour array and shader, and the width must come from the density (a size listener would feed back into its own modifier).
     val fadeWidthPx = with(density) { EdgeFadeWidth.toPx() }
     val fade = remember(fadeWidthPx, containerColor) { FadeEdge(fadeWidthPx, containerColor) }
 
@@ -196,9 +148,7 @@ private fun ScaffoldingNavigationBar(
             Row(
                 modifier = Modifier
                     .horizontalScroll(scrollState)
-                    // Painted in the row's own draw pass so the pill and the fade are occluded by the
-                    // icons and labels above them, and so the pill's height follows the row's
-                    // measured height instead of stretching to the window.
+                    // Painted in the row's draw pass so the pill and fades sit behind icons and labels, and the pill follows the row's measured height.
                     .drawWithContent {
                         pill.drawPill(this, size = size)
                         drawContent()
@@ -215,8 +165,7 @@ private fun ScaffoldingNavigationBar(
                         onClick = { if (tab != selectedTab) onTabSelected(tab) },
                         icon = { Icon(navItemIcon(tab), contentDescription = null) },
                         label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        // A transparent indicator suppresses the library's own pill, which is sized
-                        // to the icon and can never cover the label; ours sits behind the whole row.
+                        // Suppresses the library's icon-sized pill so it does not draw over ours.
                         colors = ShortNavigationBarItemDefaults.colors(
                             selectedIndicatorColor = Color.Transparent,
                         ),
@@ -229,16 +178,7 @@ private fun ScaffoldingNavigationBar(
     }
 }
 
-/**
- * The gradients that dissolve a row's edges into [color].
- *
- * Built once per width and colour rather than per frame: a `Brush.horizontalGradient` allocates its
- * colour array and its shader, and both the edge width and the colour are constant for every frame
- * that shares them, so rebuilding them inside the draw pass would be pure churn.
- *
- * The two directions need opposite ramps — opaque at the outer edge, transparent inwards — so they
- * are two brushes, each used by exactly one edge.
- */
+/** Edge gradients; each brush is built once per width/colour because its colour arrays and shaders would otherwise be reallocated every frame. */
 private class FadeEdge(width: Float, color: Color) {
     private val opaque = color
     private val clear = color.copy(alpha = 0f)
@@ -263,10 +203,4 @@ private class FadeEdge(width: Float, color: Color) {
     }
 }
 
-/**
- * Height of the scrolling row inside the bar.
- *
- * The library's bar is 64dp tall; the row is given the app's taller bar so the floating surface has
- * the same weight as the one the previous platform override drew.
- */
 private val BarHeight: Dp = 64.dp

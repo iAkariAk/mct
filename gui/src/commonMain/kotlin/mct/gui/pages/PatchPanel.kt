@@ -29,10 +29,6 @@ import mct.gui.model.*
 import mct.gui.platform.platformPathOf
 import mct.gui.util.ensureExtension
 
-/**
- * Patch workspace: freeze a translation mapping into a distributable, verifiable patch file,
- * or apply such a patch to a target world.
- */
 @Composable
 fun PatchPanel(
     state: PatchState,
@@ -101,8 +97,7 @@ fun PatchPanel(
 
         AnimatedContent(
             targetState = state.section,
-            // No SizeTransform: animating the container size re-measures both sections
-            // every frame, and the create section holds the full rule editor.
+            // No SizeTransform: animating the size re-measures both sections every frame, and the create section holds the full rule editor.
             transitionSpec = {
                 fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) togetherWith
                     fadeOut(animationSpec = motionScheme.fastEffectsSpec())

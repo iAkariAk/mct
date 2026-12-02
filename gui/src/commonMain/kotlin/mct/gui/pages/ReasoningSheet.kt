@@ -113,9 +113,7 @@ fun ReasoningSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // `heightIn` first, then the fraction: the cap has to bound the incoming
-                    // constraints before 0.8 of them is taken. A fixed 540dp clamp is taller than a
-                    // phone-height window, where the sheet would push its own header off screen.
+                    // `heightIn` must precede the fraction so the cap bounds the incoming constraints; a fixed 540dp clamp would push the header off a phone-height window.
                     .heightIn(min = 160.dp, max = 540.dp)
                     .fillMaxHeight(0.8f)
                     .padding(horizontal = 16.dp)
@@ -175,7 +173,6 @@ fun ReasoningSheet(
     }
 }
 
-/** Height of one reasoning card: tall enough for its header and a few lines of output. */
 private val ReasoningCardHeight = 252.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -207,8 +204,7 @@ private fun ReasoningCard(
             if (followLatest) {
                 isAutoScrolling = true
                 try {
-                    // Content can update many times per second. Snap while streaming so
-                    // animation jobs do not continuously cancel and restart each other.
+                    // Content can update many times per second, so snap while streaming to keep animation jobs from continuously cancelling and restarting each other.
                     contentScrollState.scrollTo(maxValue)
                 } finally {
                     isAutoScrolling = false
@@ -231,8 +227,7 @@ private fun ReasoningCard(
     ElevatedCard(
         modifier = modifier
             .fillMaxWidth()
-            // A fixed height, not a minimum: these cards follow their own scroll, and a card that
-            // grew with the window would scroll its own content out of view.
+            // A fixed height, not a minimum: these cards follow their own scroll, and a card that grew with the window would scroll its own content out of view.
             .height(ReasoningCardHeight)
             .semantics {
                 stateDescription = if (active) "正在推理" else "推理已完成"

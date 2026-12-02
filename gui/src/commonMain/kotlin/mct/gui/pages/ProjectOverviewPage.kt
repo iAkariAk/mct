@@ -26,10 +26,6 @@ import mct.gui.state.ProjectController
 import mct.gui.util.formatElapsed
 import mct.gui.util.joinPath
 
-/**
- * Project overview: the projects opened before, most recent first, and the FAB menu that either
- * creates a new project (`mct project init`) or adopts one that already exists on disk.
- */
 @Composable
 fun ProjectOverviewPage(
     controller: ProjectController,
@@ -39,14 +35,10 @@ fun ProjectOverviewPage(
     val history = controller.history
     var fabExpanded by remember { mutableStateOf(false) }
     val importPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        // `platformPathOf`, not `absolutePath`: on Android the picker returns a `content://` URI, and
-        // every read in `importProject` treats the value as a real path — a URI would never resolve,
-        // so a directory holding `mct.toml` reported that it had none.
+        // `platformPathOf`, not `absolutePath`: Android's picker returns a `content://` URI `importProject` cannot resolve.
         file?.let { picked -> controller.importProject(platformPathOf(picked)) }
     }
 
-    // The dialog is not part of the page's layout: it floats over the shell, so it is rendered by
-    // the navigation host rather than inside this page. This page only opens it.
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -63,9 +55,7 @@ fun ProjectOverviewPage(
             } else {
                 SectionTitle("打开过的项目", Icons.Outlined.History)
                 LazyColumn(
-                    // Full-width rows rather than a grid: a project is identified by its directory,
-                    // which is the widest thing on the card, so a fixed-width cell would either
-                    // ellipsise it or leave the rest of the window empty.
+                    // Full-width rows: a fixed-width grid cell would ellipsise the directory.
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     // Room for the FAB menu, so it never covers the last card.
@@ -138,9 +128,7 @@ private fun ProjectHero(projectCount: Int, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.primaryContainer,
         tonalElevation = 2.dp,
     ) {
-        // A narrow card cannot hold the icon, the copy and the count chip side by side: the text
-        // wraps one character per line. The chip drops below the copy once the card is narrower
-        // than a readable line.
+        // A narrow card cannot hold icon, copy and count chip side by side, so the chip drops below.
         BoxWithConstraints(Modifier.padding(20.dp)) {
         val stacked = maxWidth < 420.dp
         Row(
@@ -161,8 +149,6 @@ private fun ProjectHero(projectCount: Int, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            // The icon tile also drops below the copy on a narrow card: at 52dp plus the chip it
-            // leaves the headline about two characters of width.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     "项目工作流",
@@ -187,7 +173,6 @@ private fun ProjectHero(projectCount: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** "N 个项目" badge of the overview hero. */
 @Composable
 private fun ProjectCountChip(projectCount: Int) {
     Surface(
@@ -271,8 +256,7 @@ private fun ProjectHistoryCard(
     onForget: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // A project whose directory moved or lost its mct.toml can no longer be opened by the CLI, so
-    // it is flagged here instead of failing on the first command.
+    // A moved directory or missing mct.toml would fail the first CLI command; flag it here instead.
     val unreachable = rememberMissingPath(joinPath(entry.directory, PROJECT_FILE), mustExist = true)
     Card(
         onClick = onOpen,
@@ -298,9 +282,7 @@ private fun ProjectHistoryCard(
                     )
                 }
             }
-            // The elapsed time sits under the directory rather than beside the actions: as a
-            // trailing item it took width the name and directory need, and on a 500dp window it
-            // squeezed both to an ellipsis.
+            // Under the directory, not trailing: as a trailing item it ellipsised both name and directory at 500dp.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     entry.name,
