@@ -140,6 +140,22 @@ mct project build -l Error -l Warning
 **分支 B：查源码 / 查内置覆盖**（仅用户明确要求时触发）
 - 优先使用 `mct test pattern -c` 查看内置集清单；需深入分析时优先读本地源码（`mct/src/commonMain/kotlin/mct/`），无本地源码再拉取仓库。
 
+**分支 C：分享汉化至 GitHub**（仅用户明确要求时触发）
+
+#### 首次提交
+1. 探测 `gh`（确认已登录）、`git` 与 `nu` 是否可用；缺失时提示用户安装或登录。
+2. 用 `gh repo fork https://github.com/iAkariAk/oh-my-caps --clone` 拉取到本地，基于地图名创建并切换新分支（分支名需去除空格及 `:`、`[` 等非法字符，用 `-` 连接）。
+3. 将 MCT 项目目录复制到 `maps/<地图名>/`（**仅保留** `mct.toml`、`mappings.json`、`terms.json`、自定义 pattern 及 `preprocessing/`，排除 `src/`、`build/`、`cache/` 与 `.mctp`）。
+4. 检查 `mct.toml` 的 `[map_info]` 是否包含 `source` 字段（缺失则向用户补全），然后在 omc 仓库根目录执行 `nu tools/clarify_toml.nu`。
+5. 确认未暂存 `src/`、`build/`、`cache/` 与 `.mctp` 后，提交（commit message：`add: <地图名称>`）并推送分支。
+6. 使用 `gh pr create` 向原 omc 仓库提 PR：
+   - 标题：`地图名-作者名-地图版本-游戏版本`（优先从 `mct.toml` 的 `[map_info]` 读取，缺失项询问用户）
+   - 正文：附上地图来源链接（`[map_info].source`）
+
+#### 后续更新
+- **原 PR 未合并**：同步更新 `maps/<地图名>/` 内文件（同样排除 `src/`、`build/`、`cache/` 与 `.mctp`），在根目录重跑 `nu tools/clarify_toml.nu`，在原分支提交（commit message：`update(<地图名称>): <变更内容>`）并推送。
+- **原 PR 已合并**：先同步上游主分支，基于最新主分支新建分支，按上述步骤同步文件、提交并提新 PR。
+
 ## 停下来问用户的条件
 
 仅当以下信息缺失且无法从仓库/CLI/地图数据获取时提问：
