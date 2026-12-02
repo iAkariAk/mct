@@ -8,7 +8,7 @@ import mct.serializer.NbtZlib
 
 @Serializable
 enum class NbtCompressionKind {
-    @SerialName("None")
+    @SerialName("none")
     None,
 
     @SerialName("gzip")
