@@ -637,10 +637,18 @@ fun MapInfoFields(
     // Raw text is kept locally so a half-typed value (a trailing ", ", a lone space) is not
     // normalized away while the user is still typing; the parsed form is only what is emitted.
     var name by remember { mutableStateOf(value.name.orEmpty()) }
+    var source by remember { mutableStateOf(value.source.orEmpty()) }
+    var version by remember { mutableStateOf(value.version.orEmpty()) }
+    var minecraftVersion by remember { mutableStateOf(value.minecraftVersion.orEmpty()) }
     var description by remember { mutableStateOf(value.description.orEmpty()) }
     var authors by remember { mutableStateOf(value.authors.joinToString(", ")) }
 
     LaunchedEffect(value.name) { value.name.orEmpty().let { if (it != name.trim()) name = it } }
+    LaunchedEffect(value.source) { value.source.orEmpty().let { if (it != source.trim()) source = it } }
+    LaunchedEffect(value.version) { value.version.orEmpty().let { if (it != version.trim()) version = it } }
+    LaunchedEffect(value.minecraftVersion) {
+        value.minecraftVersion.orEmpty().let { if (it != minecraftVersion.trim()) minecraftVersion = it }
+    }
     LaunchedEffect(value.description) {
         value.description.orEmpty().let { if (it != description.trim()) description = it }
     }
@@ -668,6 +676,33 @@ fun MapInfoFields(
             },
             label = { Text("地图名称") },
             placeholder = { Text("例如：Aetherial Ascent") },
+        )
+        ConfigTextField(
+            value = source,
+            onValueChange = {
+                source = it
+                onValueChange(value.copy(source = it.trim().ifBlank { null }))
+            },
+            label = { Text("地图来源") },
+            placeholder = { Text("发布页或下载地址，例如 https://...") },
+        )
+        ConfigTextField(
+            value = version,
+            onValueChange = {
+                version = it
+                onValueChange(value.copy(version = it.trim().ifBlank { null }))
+            },
+            label = { Text("地图版本") },
+            placeholder = { Text("地图自身的版本号") },
+        )
+        ConfigTextField(
+            value = minecraftVersion,
+            onValueChange = {
+                minecraftVersion = it
+                onValueChange(value.copy(minecraftVersion = it.trim().ifBlank { null }))
+            },
+            label = { Text("Minecraft 版本") },
+            placeholder = { Text("例如：1.20.1") },
         )
         ConfigTextField(
             value = description,

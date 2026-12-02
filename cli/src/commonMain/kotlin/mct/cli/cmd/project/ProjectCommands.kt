@@ -118,7 +118,8 @@ private class Init : BaseCommand(name = "init") {
     }
 }
 
-private abstract class ProjectCommand(name: String? = null, help: String? = null) : BaseCommand(name, help), VersionHolder {
+private abstract class ProjectCommand(name: String? = null, help: String? = null) : BaseCommand(name, help),
+    VersionHolder {
     val projectDir by option("--project-dir", "-D").path().default(Path.CURRENT_PATH)
     val projectConfig by lazy {
         val toml = projectDir / "mct.toml"
@@ -166,12 +167,22 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
     fun ensureCache() = fs.createDirectories(projectDir / "cache")
 
     context(_: Raise<MCTError>)
+    fun ensureMapProvided() {
+        enforce(fs.exists(srcDir)) {
+            "The source map doesn't exist. Please provide it in `src/` from ${projectConfig.mapInfo.source}"
+        }
+    }
+
+    context(_: Raise<MCTError>)
     fun ensureExtracted() {
-        if (!fs.exists(regionExtractionFile) && !fs.exists(datapackExtractionFile) && !fs.exists(cextExtractionFile) && !fs.exists(
-                poolFile
-            )
+        ensureMapProvided()
+        enforce(
+            fs.exists(regionExtractionFile)
+                    || fs.exists(datapackExtractionFile)
+                    || fs.exists(cextExtractionFile)
+                    || fs.exists(poolFile)
         ) {
-            panic("No extractions found in cache. Run `project update` first.")
+            "No extractions found in cache. Run `project update` first."
         }
     }
 
@@ -234,6 +245,8 @@ private interface LLMOutput {
 private class Update : ProjectCommand("update", "Update extraction pool") {
     context(_: Raise<MCTError>)
     override suspend fun App() {
+        ensureMapProvided()
+
         val w = workspace()
         val pattern = patterns.evaluate(projectDir)
 
@@ -290,6 +303,7 @@ private class Check : ProjectCommand("check", "Check and update `missing.json`")
     context(_: Raise<MCTError>)
     override suspend fun App() {
         ensureExtracted()
+
         val allTexts = cache(POOL_CACHE).readJson<TranslationPool>()
         val translated = mappingFile.readJson<TranslationMapping>()
         val missings = allTexts.filterNot { it in translated }
@@ -305,6 +319,8 @@ private class Check : ProjectCommand("check", "Check and update `missing.json`")
 private class Preprocessing : ProjectCommand("preprocessing", "Generate preprocessing file") {
     context(_: Raise<MCTError>)
     override suspend fun App() {
+        ensureMapProvided()
+
         val w = workspace()
         if (!fs.exists(preprocessingDir)) {
             printlnBlue("Preprocessing directory don't exist; skip to generate preprocessing.")
@@ -525,9 +541,6 @@ private class Build : ProjectCommand("build", "Build translated world") {
             }
         } else emptyList()
 
-        if (!fs.exists(srcDir)) {
-            panic("Source world directory not found: $srcDir")
-        }
         terminal.println(cyan("Copying world to $buildDir ..."))
         if (fs.exists(buildDir)) {
             fs.deleteRecursively(buildDir)
@@ -625,6 +638,7 @@ private class AssemblePatch : ProjectCommand("patch", "create a patch file") {
     context(_: Raise<MCTError>)
     override suspend fun App() {
         ensureExtracted()
+
         val w = workspace(srcDir)
 
         val preprocessing = if (!fs.exists(preprocessingFile)) {

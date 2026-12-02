@@ -70,7 +70,7 @@ mct --version
 mct kit convert -i <地图目录>/level.dat -if nbt -c gzip -of snbt -o level.snbt
 ```
 
-若用户给了发布页时, 抓取信息把名称、简介、作者写进 `[map_info]`；这三个字段会作为上下文进提示词.
+若用户给了发布页时, 抓取信息把来源网址链接、名称、简介、作者、地图版本、游戏版本写进 `[map_info]`；名称、简介、作者会作为上下文进提示词.
 
 2. **原文本身**：抽取结果就是最好的样本. 读 `missing.json`(或 `cache/all_texts.json`）里的句子
    看它的语气、题材与体裁：是日常对话、史诗旁白、谜题提示, 还是操作说明

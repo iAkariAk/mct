@@ -149,6 +149,9 @@ cext = []
 [map_info]                 # 供 LLM 理解上下文
 name = "..."               # 可选
 description = "..."        # 可选
+source = "..."             # 可选，地图来源url，用作在原始地图文件不存在时提示使用者自行下载
+version = "..."            # 可选，地图版本
+minecraft_version = "..."  # 可选，游戏版本
 authors = []               # 非空时：作者名不翻译、也不提取为术语
 
 [ai]
