@@ -12,7 +12,7 @@ import mct.util.codePointToString
 import kotlin.jvm.JvmName
 import kotlin.math.ceil
 
-const val TOKEN_COUNT_THRESHOLD = 2 shl 10 // n k
+const val TOKEN_COUNT_THRESHOLD = 20 shl 10 // n k
 
 internal fun calculateToken(str: String) = ceil(str.length * 0.9).toInt()
 
