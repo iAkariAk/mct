@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import mct.*
 import mct.cext.CextPattern
 import mct.cli.panic
+import mct.cli.util.EnvvarString
 import mct.command.*
 import mct.dp.compile
 import mct.dp.compileWith
@@ -79,9 +80,7 @@ data class PatternWithBuiltin<T>(
     val patterns: T,
     @SerialName("has_builtin")
     val hasBuiltin: Boolean = true
-) {
-
-}
+)
 
 @Serializable
 @SerialName("patterns")
@@ -276,14 +275,14 @@ data class TranslationConfig(
 @SerialName("ai")
 data class AIConfig(
     @SerialName("api_url")
-    @TomlComments("OpenAI-compatible API base URL (e.g. https://api.openai.com/v1/ or https://api.deepseek.com/v1/)")
-    val apiUrl: String = "https://api.openai.com/v1/",
+    @TomlComments("OpenAI-compatible API base URL (e.g. https://api.openai.com/v1/ or https://api.deepseek.com/v1/). Use @XXX to refer to your envvar.")
+    val apiUrl: EnvvarString = "https://api.openai.com/v1/",
 
-    @TomlComments("API access token, Use @XXX to refer to your envvar")
-    val token: String = "Token / API Key",
+    @TomlComments("API access token. Use @XXX to refer to your envvar.")
+    val token: EnvvarString = "Token / API Key",
 
-    @TomlComments("Model name (e.g. gpt-5-luna, deepseek-flash)")
-    val model: String = "gpt-4o",
+    @TomlComments("Model name (e.g. gpt-5-luna, deepseek-flash). Use @XXX to refer to your envvar.")
+    val model: EnvvarString = "gpt-4o",
 
     @SerialName("use_stream_api")
     @TomlComments("Use streaming API (can resolve empty response issues on some providers; default: true)")

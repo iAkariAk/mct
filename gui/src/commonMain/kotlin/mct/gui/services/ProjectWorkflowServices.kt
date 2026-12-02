@@ -1,6 +1,8 @@
 package mct.gui.services
 
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import mct.Env
@@ -129,8 +131,33 @@ context(env: Env)
 suspend fun readProjectConfig(projectDirectory: String): ProjectConfig = withContext(ioDispatcher) {
     val path = joinPath(requireProjectRoot(projectDirectory), PROJECT_FILE)
     env.logger.info { "读取项目配置: $path" }
-    MCTToml.decodeFromString<ProjectConfig>(env.fs.read(path.toPath()) { readUtf8() })
+    val text = env.fs.read(path.toPath()) { readUtf8() }
+    val config = MCTToml.decodeFromString<ProjectConfig>(text)
+    // `ai.api_url` / `token` / `model` decode through `EnvvarString`, so `@NAME` is already
+    // replaced by its value. The file must keep the reference instead: the editor shows the
+    // snapshot and a save writes it back, so resolving it here would leak the secret into
+    // `mct.toml`. Reading the same section as plain strings gives the text as it is on disk.
+    val raw = runCatching { MCTToml.decodeFromString<RawAiConfig>(text).ai }.getOrNull()
+        ?: return@withContext config
+    config.copy(
+        ai = config.ai.copy(
+            apiUrl = raw.apiUrl ?: config.ai.apiUrl,
+            token = raw.token ?: config.ai.token,
+            model = raw.model ?: config.ai.model,
+        ),
+    )
 }
+
+/** The `[ai]` credentials exactly as written in `mct.toml`, `@NAME` references included. */
+@Serializable
+private data class RawAiConfig(val ai: RawAiSection = RawAiSection())
+
+@Serializable
+private data class RawAiSection(
+    @SerialName("api_url") val apiUrl: String? = null,
+    val token: String? = null,
+    val model: String? = null,
+)
 
 /**
  * Write [config] back to `mct.toml`, comments included (the CLI's `@TomlComments` survive).

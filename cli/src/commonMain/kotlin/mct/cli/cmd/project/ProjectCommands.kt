@@ -28,7 +28,6 @@ import mct.cext.backfillCext
 import mct.cext.extractByCext
 import mct.cli.*
 import mct.cli.util.CURRENT_PATH
-import mct.cli.util.evaluateEnvvar
 import mct.dp.backfillDatapack
 import mct.dp.extractFromDatapack
 import mct.extra.ai.AiSign
@@ -190,7 +189,7 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
     suspend fun createCall() = context(env) {
         ChatCompletionCall(
             apiUrl = ai.apiUrl,
-            token = ai.token.evaluateEnvvar(),
+            token = ai.token,
             model = ai.model,
             useStreamApi = ai.useStreamApi,
             temperature = ai.temperature,

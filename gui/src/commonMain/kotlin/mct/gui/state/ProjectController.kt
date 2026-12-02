@@ -299,9 +299,9 @@ class ProjectController(
     }
 
     /** The CLI refuses to run with a blank token or with the placeholder its default config carries. */
-private fun String.isAiTokenUnset(): Boolean = isBlank() || this == AIConfig.Default.token
+    private fun String.isAiTokenUnset(): Boolean = isBlank() || this == AIConfig.Default.token
 
-/** The path of one text file, as configured in `mct.toml` (or the CLI's default). */
+    /** The path of one text file, as configured in `mct.toml` (or the CLI's default). */
     fun pathOf(file: ProjectTextFile): String = when (file) {
         ProjectTextFile.Mappings -> editor?.mappings?.value ?: file.defaultPath
         ProjectTextFile.Terms -> editor?.terms?.value ?: file.defaultPath
@@ -338,7 +338,7 @@ private fun String.isAiTokenUnset(): Boolean = isBlank() || this == AIConfig.Def
             scope.launch {
                 snackbar.showSnackbar(
                     "「${file.title}」的路径已改为 $configured 但尚未保存配置；" +
-                        "请先保存项目配置，再保存该表格",
+                            "请先保存项目配置，再保存该表格",
                 )
             }
             return

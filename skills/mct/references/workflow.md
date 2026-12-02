@@ -155,9 +155,9 @@ minecraft_version = "..."  # 可选，游戏版本
 authors = []               # 非空时：作者名不翻译、也不提取为术语
 
 [ai]
-api_url = "https://api.openai.com/v1/"
-token = "@ENV_VAR"         # @前缀引用环境变量
-model = "gpt-4o"
+api_url = "https://api.openai.com/v1/" # @前缀引用环境变量
+token = "@ENV_VAR"                     # @前缀引用环境变量
+model = "gpt-4o"                       # @前缀引用环境变量
 use_stream_api = true
 token_threshold = 2048
 literature_style = """..."""
@@ -212,9 +212,9 @@ kind = "immediate"         # immediate | deferred
 
 ```toml
 [ai]
-api_url = "https://api.openai.com/v1/"   # 任何 OpenAI 兼容端点, 以 /v1/ 结尾；如 https://api.deepseek.com/v1/
+api_url = "https://api.openai.com/v1/"   # @前缀引用环境变量；任何 OpenAI 兼容端点, 以 /v1/ 结尾；如 https://api.deepseek.com/v1/；
 token = "@MY_API_KEY"                    # @前缀引用环境变量, 避免把密钥写进文件
-model = "gpt-4o"
+model = "gpt-4o"                         # @前缀引用环境变量
 use_stream_api = true                    # 部分供应商会返回空响应, 开启更稳
 target_language = "简体中文"
 temperature = 1.0
@@ -223,7 +223,7 @@ static_check = false                     # 内置提示词的输出前自检
 thinking_output = false                  # 打印模型思考过程(占终端）
 handle_gradient = false                  # 启用后按 references/gradient.md 处理渐变文本
 http_logging = false                     # 调试用
-literature_style = """..."""              # 风格要求, 会进翻译与术语抽取两处提示词；先问用户, 用户让你定时再按地图信息推断(见 SKILL.md 第 1 步）
+literature_style = """..."""             # 风格要求, 会进翻译与术语抽取两处提示词；先问用户, 用户让你定时再按地图信息推断(见 SKILL.md 第 1 步）
 extra_prompts = "..."                    # 追加到所有提示词末尾；填错会明显影响质量
 ```
 
