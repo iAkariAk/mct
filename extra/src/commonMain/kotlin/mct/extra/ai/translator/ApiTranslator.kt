@@ -109,7 +109,7 @@ object TranslationApis {
         targetLanguage: String
     ) : TranslationApi.BatchTranslation(maxRetry, sourceLanguage, targetLanguage) {
         companion object {
-            private const val MTRANS_THRESHOLD = 50_000
+            private const val MTRANS_THRESHOLD = 1 shl 20 // 1MB
         }
 
         private val client = HttpClient {
