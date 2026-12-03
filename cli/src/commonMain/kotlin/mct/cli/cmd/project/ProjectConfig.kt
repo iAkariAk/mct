@@ -14,6 +14,7 @@ import mct.dp.compile
 import mct.dp.compileWith
 import mct.dp.mcjson.BuiltinMCJsonPatterns
 import mct.extra.ai.ChatCompletionCall
+import mct.extra.ai.TOKEN_COUNT_THRESHOLD
 import mct.extra.ai.translator.*
 import mct.model.patch.PathKind
 import mct.nbt.BuiltinNbtPatterns
@@ -290,7 +291,7 @@ data class AIConfig(
 
     @SerialName("token_threshold")
     @TomlComments("Max tokens per translation request")
-    val tokenThreshold: Int = 2048,
+    val tokenThreshold: Int = TOKEN_COUNT_THRESHOLD,
 
     @SerialName("literature_style")
     @TomlComments("Custom literature-style prompt for translation")
