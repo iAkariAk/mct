@@ -230,11 +230,13 @@ private fun AppContent(vm: AppViewModel) {
                                     )
                                 }
 
-                                ToolboxOperation.DownloadOfficialLanguage -> downloadOfficialLanguages(
-                                    state.officialMinecraftVersion,
-                                    state.officialOutput,
-                                    state.officialConcurrency.toInt(),
-                                )
+                                ToolboxOperation.DownloadOfficialLanguage -> either {
+                                    downloadOfficialLanguages(
+                                        state.officialMinecraftVersion,
+                                        state.officialOutput,
+                                        state.officialConcurrency.toInt(),
+                                    )
+                                }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
 
                                 ToolboxOperation.CombineOfficialLanguage -> combineOfficialLanguages(
                                     state.officialSourceLanguage,

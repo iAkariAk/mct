@@ -1,7 +1,6 @@
 package mct.gui.platform
 
 import io.github.vinceglb.filekit.PlatformFile
-import io.ktor.client.*
 import kotlinx.coroutines.CoroutineDispatcher
 import okio.FileSystem
 import okio.Path
@@ -30,11 +29,6 @@ class ImageSamples(val pixels: IntArray, val width: Int, val height: Int)
 expect suspend fun decodeImagePixels(path: String, maxSize: Int): ImageSamples?
 
 expect suspend fun loadWallpaperPixels(maxSize: Int): ImageSamples?
-
-/** HTTP client for the language-file download; retry and timeout policy live in the implementation. */
-expect fun createDownloadClient(): HttpClient
-
-expect fun copyZipEntry(zipPath: Path, entryName: String, target: Path)
 
 /** Real file-system path of a picked file: Android returns `content://…` URIs services would treat as literal paths, so its implementation maps them back to `/storage/…`. */
 expect fun platformPathOf(file: PlatformFile): String

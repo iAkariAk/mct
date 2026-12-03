@@ -1,27 +1,21 @@
 package mct.gui.services
 
-import io.ktor.client.call.*
-import io.ktor.client.request.*
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
+import arrow.core.raise.Raise
 import kotlinx.coroutines.withContext
 import kotlinx.schema.generator.json.serialization.SerializationClassJsonSchemaGenerator
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mct.Env
 import mct.VersionHolder
-import mct.cli.util.downloadAndSha1
 import mct.command.CommandExtractPattern
 import mct.command.CommandRegexPattern
 import mct.command.extractTextFromCommands
+import mct.extra.download.OfficialLangDownloadError
+import mct.extra.download.downloadOfficialLang
 import mct.gui.model.GuiSettings
 import mct.gui.model.MCTPatternState
 import mct.gui.model.MtlxSource
-import mct.gui.platform.copyZipEntry
-import mct.gui.platform.createDownloadClient
 import mct.gui.platform.ioDispatcher
 import mct.gui.util.writeAtomically
 import mct.kit.TranslationMapping
@@ -209,57 +203,14 @@ suspend fun combineOfficialLanguages(
     env.logger.info { "已合并 ${terms.size} 条官方语言条目: $output" }
 }
 
-context(env: Env)
+context(env: Env, _: Raise<OfficialLangDownloadError>)
 suspend fun downloadOfficialLanguages(
     minecraftVersion: String,
     output: String,
     concurrency: Int,
 ) = withContext(ioDispatcher) {
     require(concurrency in 1..64) { "下载并发数应在 1 到 64 之间" }
-    createDownloadClient().use { client ->
-        val versionManifest = client.get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-            .body<JsonObject>()
-        val versionId = if (minecraftVersion == "latest") {
-            versionManifest["latest"]!!.jsonObject["release"]!!.jsonPrimitive.content
-        } else minecraftVersion
-        val version = versionManifest["versions"]!!.jsonArray
-            .map { it.jsonObject }
-            .firstOrNull { it["id"]!!.jsonPrimitive.content == versionId }
-            ?: error("找不到 Minecraft 版本: $versionId")
-        val root = output.toPath() / versionId
-        val cache = root / "caches"
-        env.fs.createDirectories(cache)
-        env.logger.info { "正在下载 Minecraft $versionId 的官方语言包" }
-
-        val details = client.get(version["url"]!!.jsonPrimitive.content).body<JsonObject>()
-        val clientJar = details["downloads"]!!.jsonObject["client"]!!.jsonObject
-        val clientJarPath = cache / "client.jar"
-        // Verified against the manifest: an error page or truncated body served with 200 would otherwise be kept as the jar, failing only much later.
-        val clientJarSha1 = clientJar["sha1"]!!.jsonPrimitive.content
-        val clientJarActual = client.downloadAndSha1(clientJar["url"]!!.jsonPrimitive.content, clientJarPath)
-        check(clientJarActual == clientJarSha1) {
-            "client.jar 校验失败：期望 sha1 $clientJarSha1，实际 $clientJarActual"
-        }
-        copyZipEntry(clientJarPath, "/assets/minecraft/lang/en_us.json", root / "en_us.json")
-
-        val assetIndex = client.get(details["assetIndex"]!!.jsonObject["url"]!!.jsonPrimitive.content).body<JsonObject>()
-        val dispatcher = ioDispatcher.limitedParallelism(concurrency)
-        coroutineScope {
-            assetIndex["objects"]!!.jsonObject.forEach { (name, entry) ->
-                val prefix = "minecraft/lang/"
-                if (!name.startsWith(prefix)) return@forEach
-                val hash = entry.jsonObject["hash"]!!.jsonPrimitive.content
-                val url = "https://resources.download.minecraft.net/${hash.take(2)}/$hash"
-                launch(dispatcher) {
-                    val actual = client.downloadAndSha1(url, root / name.removePrefix(prefix))
-                    check(actual == hash) {
-                        "${name.removePrefix(prefix)} 校验失败：期望 sha1 $hash，实际 $actual"
-                    }
-                }
-            }
-        }
-        env.logger.info { "官方语言包已保存到: $root" }
-    }
+    downloadOfficialLang(minecraftVersion, output.toPath(), concurrency)
 }
 
 
