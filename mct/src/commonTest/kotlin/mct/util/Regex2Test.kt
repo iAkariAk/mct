@@ -39,6 +39,12 @@ class Regex2Test : FreeSpec({
         shouldThrow<IllegalArgumentException> { match.groups2["missing"] }
     }
 
+    "literal patterns expose no named groups" {
+        val match = Regex2.fromLiteral("(?<a>a)").matchEntire("(?<a>a)")
+        match shouldNotBe null
+        shouldThrow<IllegalArgumentException> { match!!.groups2["a"] }
+    }
+
     "matches and matchEntire require the whole input" {
         // `a|ab` is the discriminating case: taking the leftmost alternative reports `false`.
         Regex2("a|ab").matches("ab") shouldBe true
