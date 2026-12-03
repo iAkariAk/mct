@@ -38,6 +38,8 @@ subprojects {
                 "-Xcollection-literals",
                 "-Xcontext-sensitive-resolution",
                 "-Xintrinsic-const-evaluation",
+                "-Xcompanion-blocks-and-extensions",
+                "-Xstrict-equality-for-structural-classes",
                 "-Xwarning-level=NOTHING_TO_INLINE:disabled,EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING:disabled"
             )
             optIn.addAll(

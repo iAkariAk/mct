@@ -80,7 +80,8 @@ data object IRNull : IRElement {
     override fun toString() = "null"
 }
 
-fun IRElement.Companion.decodeFromString(format: FormatKind, str: String): IRElement = when (format) {
+@Suppress("UnusedReceiverParameter")
+companion fun IRElement.decodeFromString(format: FormatKind, str: String): IRElement = when (format) {
     JsonStr, JsonObj -> MCCommandJson.decodeFromString<JsonElement>(str).toIR()
     SnbtStr, Nbt -> Snbt.decodeFromString<NbtTag>(str).toIR()
     PlainStr -> error("PlainStr isn't a decodable format")

@@ -18,7 +18,7 @@ private inline fun displayWhenFailure(raw: String, block: () -> Unit) {
     }
 }
 
-private fun MTLPaser.Companion.singleOf(mtl: String): MTLMapping = parse(mtl).first()
+private companion fun MTLPaser.singleOf(mtl: String): MTLMapping = parse(mtl).first()
 
 
 class MTLPaserTest : FreeSpec({

@@ -10,9 +10,14 @@ internal const val BUFFER_SIZE = 0x20000 // 128KiB
 
 @Suppress("ObjectPropertyName")
 private val _ROOT = "/".toPath()
+@Suppress("ObjectPropertyName")
+private val _CURRENT_PATH = ".".toPath()
 
-val Path.Companion.ROOT: Path
-    get() = _ROOT
+@Suppress("UnusedReceiverParameter")
+companion val Path.ROOT: Path get() = _ROOT
+@Suppress("UnusedReceiverParameter")
+companion val Path.CURRENT_PATH: Path get() = _CURRENT_PATH
+
 
 fun List<String>.toPath(): Path = joinToString(DIRECTORY_SEPARATOR).toPath()
 

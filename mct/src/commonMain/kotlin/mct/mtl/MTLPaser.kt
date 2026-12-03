@@ -3,7 +3,7 @@ package mct.mtl
 import mct.util.unreachable
 
 class MTLPaser(private val lexer: MTLLexer, private val str: String) {
-    companion object {
+    companion {
         fun parse(mtl: String): Sequence<MTLMapping> {
             val lexer = MTLLexer(mtl)
             val parser = MTLPaser(lexer, mtl)

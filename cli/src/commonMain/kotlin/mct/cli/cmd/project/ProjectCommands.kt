@@ -27,7 +27,6 @@ import mct.VersionHolder
 import mct.cext.backfillCext
 import mct.cext.extractByCext
 import mct.cli.*
-import mct.cli.util.CURRENT_PATH
 import mct.dp.backfillDatapack
 import mct.dp.extractFromDatapack
 import mct.extra.ai.AiSign
@@ -45,10 +44,7 @@ import mct.mtl.translateByMTLX
 import mct.patch.*
 import mct.region.backfillRegion
 import mct.region.extractFromRegion
-import mct.util.io.copyToRecursively
-import mct.util.io.readJson
-import mct.util.io.readText
-import mct.util.io.writeJson
+import mct.util.io.*
 import mct.util.unreachable
 import okio.Path
 

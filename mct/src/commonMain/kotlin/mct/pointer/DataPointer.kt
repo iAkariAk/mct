@@ -24,8 +24,6 @@ sealed interface DataPointer : Comparable<DataPointer> {
     data class List(val point: Int, val value: DataPointer) : DataPointer
 
     override fun compareTo(other: DataPointer) = encodeToString().compareTo(other.encodeToString())
-
-    companion object
 }
 
 data class DataPointerWithValue(val pointer: DataPointer, val value: String, val format: FormatKind)
@@ -94,8 +92,8 @@ fun DataPointer.encodeTo(sb: StringBuilder) {
 fun DataPointer.encodeToString() = buildString(::encodeTo)
 
 context(_: Raise<DataPointerParseError>)
-fun DataPointer.Companion.decodeFromString(str: String): DataPointer {
-    if (str.isEmpty()) return DataPointer.Terminator
+companion fun DataPointer.decodeFromString(str: String): DataPointer {
+    if (str.isEmpty()) return Terminator
 
     ensure(str.startsWith(">")) {
         DataPointerParseError("Expected '>' at beginning, but found ${str.first()}")

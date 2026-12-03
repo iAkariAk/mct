@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import mct.*
-import mct.cli.util.CURRENT_PATH
 import mct.command.BuiltinCommandDataPatterns
 import mct.command.BuiltinCommandPatterns
 import mct.command.BuiltinMinecraftComponentPatterns
@@ -28,6 +27,7 @@ import mct.dp.mcjson.BuiltinMCJsonPatterns
 import mct.nbt.BuiltinNbtPatterns
 import mct.util.IO
 import mct.util.SystemFileSystem
+import mct.util.io.CURRENT_PATH
 import mct.util.io.readJson
 import mct.util.io.relativeToIfRelative
 import mct.util.toRegex2
