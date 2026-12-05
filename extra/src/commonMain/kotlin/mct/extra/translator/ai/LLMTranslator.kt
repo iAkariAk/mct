@@ -1,4 +1,4 @@
-package mct.extra.ai.translator
+package mct.extra.translator.ai
 
 import arrow.core.Option
 import arrow.core.raise.Raise
@@ -9,9 +9,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import mct.EnvHolder
-import mct.MCTError
 import mct.extra.ai.*
-import mct.kit.TranslationMapping
+import mct.extra.translator.LLMTranslationError
+import mct.extra.translator.TranslationError
+import mct.extra.translator.TranslationResult
+import mct.extra.translator.Translator
 import mct.logger
 import mct.model.patch.FormatKind
 import mct.model.patch.validate
@@ -24,7 +26,6 @@ import mct.util.formatir.IRList
 import mct.util.formatir.decodeFromString
 import mct.util.formatir.encodeToString
 
-data class LLMTranslationError(val reason: ChatCompletionCallError) : TranslationError, MCTError by reason
 
 typealias TermTable = Map<String, String>
 
@@ -63,7 +64,6 @@ typealias RequestLLMTranslation = suspend context(Raise<ChatCompletionCallError>
     validate: (Pair<TermTable, List<String?>>) -> Boolean
 ) -> Pair<TermTable, List<String?>>
 
-typealias OnLLMTranslationCancel = (terms: TermTable, salvaged: TranslationMapping) -> Unit
 
 class LLMTranslator internal constructor(
     private val call: ChatCompletionCall,
@@ -116,7 +116,7 @@ class LLMTranslator internal constructor(
         var completedChunks = 0
 
         suspend fun processChunk(chunkIndex: Int, chunk: List<IndexedValue<String>>) {
-            val (untranslatable, translatableStrips) = chunk.stripsWithIndex(format)
+            val [untranslatable, translatableStrips] = chunk.stripsWithIndex(format)
             untranslatable.forEach { (index, value) ->
                 translated[index] = Untranslatable
                 logger.info { "Skip: ${value.original}" }
@@ -149,7 +149,7 @@ class LLMTranslator internal constructor(
                     message,
                     format
                 ) { [_, result] ->
-                    val invalidated = result.withIndex().filter { (stripsIndex, value) ->
+                    val invalidated = result.withIndex().filter { [stripsIndex, value] ->
                         translatableStrips[stripsIndex].value is ComponentStrip.CannotStrip && value?.let {
                             it.isNotEmpty() && !format.validate(it)
                         } ?: false
@@ -180,7 +180,7 @@ class LLMTranslator internal constructor(
             }
             logger.info { "Handled ${chunkIndex + 1} (total $totalChunkSize)" }
             logger.debug {
-                translatableStrips.zip(appendedTranslated).joinToString("\n") { (x, y) ->
+                translatableStrips.zip(appendedTranslated).joinToString("\n") { [x, y] ->
                     val original = unescapeEspecialUnicode(x.value.original)
                     when (val result = y.value) {
                         is TranslationResult.Translated -> "Translate: $original => ${result.content}"
@@ -191,7 +191,7 @@ class LLMTranslator internal constructor(
             }
             val pct = mutex.withLock {
                 terms += appendTerms
-                appendedTranslated.forEach { (sourceIndex, translation) ->
+                appendedTranslated.forEach { [sourceIndex, translation] ->
                     translated[sourceIndex] = translation
                 }
                 (++completedChunks).toFloat() / totalChunkSize
@@ -203,7 +203,7 @@ class LLMTranslator internal constructor(
             concurrency,
             Dispatchers.IO,
             { _ -> },
-        ) { (chunkIndex, chunk), _ ->
+        ) { [chunkIndex, chunk], _ ->
             try {
                 processChunk(chunkIndex, chunk)
             } catch (e: Throwable) {
@@ -319,8 +319,8 @@ internal fun List<String>.strips(format: FormatKind): Pair<List<ComponentStrip.U
         .partition<ComponentStrip, ComponentStrip.Untranslatable>()
 
 internal fun List<IndexedValue<ComponentStrip>>.destrip(response: List<String?>): List<IndexedValue<TranslationResult>> =
-    zip(response).map { (iv, s) ->
-        val (index, cs) = iv
+    zip(response).map { [iv, s] ->
+        val [index, cs] = iv
         IndexedValue(index, cs.destrip(s))
     }
 
@@ -368,7 +368,7 @@ internal fun parseLLMResponse(content: String, expectedSize: Int): Pair<TermTabl
 
 private fun Sequence<IndexedValue<String>>.pad(expectedSize: Int): List<String?> {
     val list = MutableList<String?>(expectedSize) { null }
-    sortedBy { it.index }.forEach { (i, v) ->
+    sortedBy { it.index }.forEach { [i, v] ->
         list[i] = v
     }
     return list

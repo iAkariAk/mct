@@ -1,4 +1,4 @@
-package mct.extra.ai.translator
+package mct.extra.translator.ai
 
 import arrow.core.raise.context.Raise
 import mct.extra.ai.ChatCompletionCall

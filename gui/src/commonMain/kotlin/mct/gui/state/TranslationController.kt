@@ -11,8 +11,8 @@ import mct.Env
 import mct.LoggerLevel
 import mct.extra.ai.ChatCompletionCall
 import mct.extra.ai.createOpenAIClient
-import mct.extra.ai.translator.TranslateSign
-import mct.extra.ai.translator.optimizePrompt
+import mct.extra.translator.ai.TranslateSign
+import mct.extra.translator.ai.optimizePrompt
 import mct.gui.model.GuiSettings
 import mct.gui.model.LogEntry
 import mct.gui.model.TranslateState

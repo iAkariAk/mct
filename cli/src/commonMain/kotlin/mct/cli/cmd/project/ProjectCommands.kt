@@ -32,13 +32,13 @@ import mct.dp.backfillDatapack
 import mct.dp.extractFromDatapack
 import mct.extra.ai.AiSign
 import mct.extra.ai.ChatCompletionCall
-import mct.extra.ai.translator.TermExtractionPrompts
-import mct.extra.ai.translator.TermExtractor
-import mct.extra.ai.translator.TermTable
-import mct.extra.ai.translator.translate
 import mct.extra.download.map.MapDownloader
 import mct.extra.download.map.MapDownloaderConfigSet
 import mct.extra.download.map.create
+import mct.extra.translator.ai.TermExtractionPrompts
+import mct.extra.translator.ai.TermExtractor
+import mct.extra.translator.ai.TermTable
+import mct.extra.translator.translate
 import mct.kit.TranslationMapping
 import mct.kit.TranslationPool
 import mct.kit.exportIntoPool

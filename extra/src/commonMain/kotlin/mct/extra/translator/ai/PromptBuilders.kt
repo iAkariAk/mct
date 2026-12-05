@@ -1,4 +1,4 @@
-package mct.extra.ai.translator
+package mct.extra.translator.ai
 
 import mct.model.patch.FormatKind
 

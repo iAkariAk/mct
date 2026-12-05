@@ -1,6 +1,6 @@
-package mct.extra.ai
+package mct.extra.translator
 
-object Constants {
+object TestTexts {
     const val TEXT1 =
         """「なにって……なんで？」
 『え？』

@@ -2,7 +2,7 @@ package mct.gui.services
 
 import kotlinx.coroutines.withContext
 import mct.Env
-import mct.extra.ai.translator.TermTable
+import mct.extra.translator.ai.TermTable
 import mct.gui.model.ProjectTextEntry
 import mct.gui.platform.ioDispatcher
 import mct.gui.util.isRegularFile

@@ -1,4 +1,4 @@
-package mct.extra.ai.translator
+package mct.extra.translator.ai
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

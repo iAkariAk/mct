@@ -1,4 +1,4 @@
-package mct.extra.ai.translator
+package mct.extra.translator
 
 import arrow.core.raise.Raise
 import kotlinx.coroutines.*
@@ -8,6 +8,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import mct.EnvHolder
 import mct.MCTError
+import mct.extra.ai.ChatCompletionCallError
+import mct.extra.translator.ai.TermTable
+import mct.extra.translator.ai.TranslateSign
 import mct.kit.TranslationMapping
 import mct.model.patch.Extraction
 import mct.model.patch.ExtractionGroup
@@ -15,6 +18,7 @@ import mct.model.patch.FormatKind
 import mct.model.patch.contentsWithFormat
 import mct.notify
 import mct.util.IO
+
 
 sealed interface TranslationError : MCTError
 
@@ -39,6 +43,7 @@ interface Translator : EnvHolder, AutoCloseable {
     ): List<TranslationResult>
 }
 
+typealias OnTranslationCancel = (terms: TermTable, salvaged: TranslationMapping) -> Unit
 
 @OptIn(InternalCoroutinesApi::class)
 context(_: Raise<TranslationError>)
@@ -46,14 +51,14 @@ suspend fun Translator.translate(
     groups: List<ExtractionGroup>,
     caches: TranslationMapping = emptyMap(),
     concurrentByKind: Boolean = false,
-    onCancel: OnLLMTranslationCancel = { _, _ -> },
+    onCancel: OnTranslationCancel = { _, _ -> },
 ): TranslationMapping {
     if (groups.isEmpty()) {
         logger.debug { "Skipping empty group" }
         return emptyMap()
     }
     val extractions = mutableMapOf<FormatKind, MutableList<String>>()
-    for ((key, second) in groups.flatMap { it.extractions.flatMap(Extraction::contentsWithFormat) }) {
+    for ([key, second] in groups.flatMap { it.extractions.flatMap(Extraction::contentsWithFormat) }) {
         val list = extractions.getOrPut(key) { ArrayList() }
         list.add(second)
     } // group by kind and map its value
@@ -108,5 +113,14 @@ private fun List<TranslationResult>.export(sources: List<String>) = buildMap {
             Untranslatable -> put(sources[index], null)
             Untranslated -> {}
         }
+    }
+}
+
+data class LLMTranslationError(val reason: ChatCompletionCallError) : TranslationError, MCTError by reason
+
+sealed interface ApiTranslationError : TranslationError {
+    data class RetryTooMuch(val maxRetry: Int, val exceptions: List<Exception>) : ApiTranslationError {
+        override val message =
+            "Retry too much, exceeding max retry $maxRetry; Exceptions: ${exceptions.joinToString("\n---\n") { it.message ?: "<null>" }}"
     }
 }

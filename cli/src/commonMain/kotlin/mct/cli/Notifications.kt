@@ -2,7 +2,7 @@ package mct.cli
 
 import mct.Notifier
 import mct.extra.ai.AiSign
-import mct.extra.ai.translator.TranslateSign
+import mct.extra.translator.ai.TranslateSign
 import mct.on
 
 val CliNotifier = Notifier {

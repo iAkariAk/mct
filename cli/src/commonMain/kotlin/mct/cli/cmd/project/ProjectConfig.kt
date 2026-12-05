@@ -15,7 +15,14 @@ import mct.dp.compileWith
 import mct.dp.mcjson.BuiltinMCJsonPatterns
 import mct.extra.ai.ChatCompletionCall
 import mct.extra.ai.TOKEN_COUNT_THRESHOLD
-import mct.extra.ai.translator.*
+import mct.extra.translator.Translator
+import mct.extra.translator.ai.LLMTranslationPrompts
+import mct.extra.translator.ai.LLMTranslator
+import mct.extra.translator.ai.MapInfo
+import mct.extra.translator.ai.TermTable
+import mct.extra.translator.api.ApiTranslator
+import mct.extra.translator.api.MTranServerTranslation
+import mct.extra.translator.api.TranslationApi
 import mct.model.patch.PathKind
 import mct.nbt.BuiltinNbtPatterns
 import mct.pointer.DataPointerPattern
@@ -234,7 +241,7 @@ sealed class TranslationEngine {
             }
 
             override fun createApi(): TranslationApi =
-                TranslationApis.MTranServerTranslation(
+                MTranServerTranslation(
                     apiUrl,
                     token,
                     concurrency,

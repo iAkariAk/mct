@@ -14,7 +14,13 @@ import mct.dp.backfillDatapack
 import mct.dp.extractFromDatapack
 import mct.extra.ai.ChatCompletionCallError
 import mct.extra.ai.TOKEN_COUNT_THRESHOLD
-import mct.extra.ai.translator.*
+import mct.extra.translator.OnTranslationCancel
+import mct.extra.translator.TranslationError
+import mct.extra.translator.Translator
+import mct.extra.translator.ai.*
+import mct.extra.translator.api.ApiTranslator
+import mct.extra.translator.api.MTranServerTranslation
+import mct.extra.translator.translate
 import mct.gui.model.*
 import mct.gui.platform.ioDispatcher
 import mct.gui.util.setting
@@ -130,7 +136,7 @@ suspend fun runTranslation(
     dataVersion: Int? = null,
     concurrency: Int = GuiSettings.concurrency,
     onFailure: ((ChatCompletionCallError) -> Unit)? = null,
-    onCancel: OnLLMTranslationCancel = { _, _ -> },
+    onCancel: OnTranslationCancel = { _, _ -> },
     engine: TranslationEngine = TranslationEngine.Ai,
     api: ApiTranslateState = ApiTranslateState(),
 ) {
@@ -141,7 +147,7 @@ suspend fun runTranslation(
         return
     }
 
-    val (extractionGroups, existingTerms, caches) = withContext(ioDispatcher) {
+    val [extractionGroups, existingTerms, caches] = withContext(ioDispatcher) {
         val json = env.fs.read(input.toPath()) { readUtf8() }
         val groups = MCTJson.decodeFromString<List<ExtractionGroup>>(json)
         env.logger.info { "已加载 ${groups.size} 个提取分组" }
@@ -198,7 +204,7 @@ suspend fun runTranslation(
 
         TranslationEngine.Api -> when (api.kind) {
             TranslationApiKind.MTranServer -> ApiTranslator(
-                TranslationApis.MTranServerTranslation(
+                MTranServerTranslation(
                     apiUrl = api.url,
                     token = api.token.ifBlank { null },
                     maxRetry = api.maxRetry.toIntOrNull()?.coerceAtLeast(1) ?: Translator.MAX_RETRY_COUNT,
@@ -210,7 +216,7 @@ suspend fun runTranslation(
         }
     }
 
-    val wrappedOnCancel: OnLLMTranslationCancel = { terms, salvaged ->
+    val wrappedOnCancel: OnTranslationCancel = { terms, salvaged ->
         val written = runCatching {
             val salvaged = caches + salvaged
             writeOutputJson(mappingOutput, salvaged)
@@ -257,7 +263,9 @@ suspend fun runTranslation(
             env.logger.error { e.stackTraceToString() }
         } finally {
             // The AI engine's client is owned by the client manager and reused by later runs; only self-contained translators may close theirs.
-            if (engine != TranslationEngine.Ai) runCatching { translator.close() }
+            if (engine != TranslationEngine.Ai) {
+                val _ = runCatching { translator.close() }
+            }
         }
     }
 }
@@ -378,7 +386,7 @@ suspend fun runTermExtraction(
 ) {
     env.logger.info { "正在加载提取结果: $input" }
 
-    val (extractionGroups, existingTerms) = withContext(ioDispatcher) {
+    val [extractionGroups, existingTerms] = withContext(ioDispatcher) {
         val json = env.fs.read(input.toPath()) { readUtf8() }
         val groups = MCTJson.decodeFromString<List<ExtractionGroup>>(json)
         env.logger.info { "已加载 ${groups.size} 个提取分组" }

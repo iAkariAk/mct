@@ -1,4 +1,4 @@
-package mct.extra.ai
+package mct.extra.translator
 
 import com.goncalossilva.resources.Resource
 

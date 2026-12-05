@@ -4,9 +4,9 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import mct.MCTPattern
-import mct.extra.ai.translator.LLMTranslationPrompts
-import mct.extra.ai.translator.MapInfo
-import mct.extra.ai.translator.Translator
+import mct.extra.translator.Translator
+import mct.extra.translator.ai.LLMTranslationPrompts
+import mct.extra.translator.ai.MapInfo
 import mct.model.patch.PatchValidationFailureStrategy
 import mct.model.patch.PathKind
 

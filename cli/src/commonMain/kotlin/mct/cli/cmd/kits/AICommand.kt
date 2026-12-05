@@ -18,7 +18,8 @@ import mct.extra.ai.AiSign
 import mct.extra.ai.ChatCompletionCall
 import mct.extra.ai.ChatCompletionCallError
 import mct.extra.ai.TOKEN_COUNT_THRESHOLD
-import mct.extra.ai.translator.*
+import mct.extra.translator.ai.*
+import mct.extra.translator.translate
 import mct.kit.TranslationMapping
 import mct.kit.TranslationPool
 import mct.model.patch.ExtractionGroup

@@ -9,7 +9,7 @@ import mct.Env
 import mct.Notifier
 import mct.cli.NotifierHooks
 import mct.extra.ai.AiSign
-import mct.extra.ai.translator.TranslateSign
+import mct.extra.translator.ai.TranslateSign
 import mct.gui.model.*
 import mct.gui.platform.platformFileSystem
 import mct.gui.services.ClientManager
@@ -17,7 +17,7 @@ import mct.gui.services.GuiLogger
 import mct.gui.state.*
 import mct.on
 
-/** Composition root: wires the state holders, owns their coroutine scope, and holds panel states; behaviour lives in the holders. */
+/** Composition root: wires the state holders, owns their coroutine scope, and holds panel states; behavior lives in the holders. */
 class AppViewModel(clientManager: ClientManager) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 

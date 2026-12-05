@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import mct.extra.ai.translator.MapInfo
+import mct.extra.translator.ai.MapInfo
 import mct.gui.platform.ioDispatcher
 import mct.gui.util.pathExists
 import kotlin.time.Duration.Companion.milliseconds

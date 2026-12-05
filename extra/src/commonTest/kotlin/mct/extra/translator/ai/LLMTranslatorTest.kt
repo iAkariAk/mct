@@ -1,4 +1,4 @@
-package mct.extra.ai
+package mct.extra.translator.ai
 
 import arrow.atomic.AtomicInt
 import arrow.core.raise.context.Raise
@@ -10,15 +10,16 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.*
 import mct.Env
 import mct.Logger
 import mct.Notifier
-import mct.extra.ai.translator.*
+import mct.extra.ai.ChatCompletionCall
+import mct.extra.ai.ChatCompletionCallError
+import mct.extra.translator.TestResources
+import mct.extra.translator.TestTexts
+import mct.extra.translator.TranslationResult
+import mct.extra.translator.translate
 import mct.model.patch.*
 import mct.serializer.MCTJson
 import mct.util.envvar
@@ -30,7 +31,7 @@ class TranslatorTest : FreeSpec({
     val token = envvar("OPENAI_TOKEN")
     val model = envvar("OPENAI_MODEL")
 
-    val enabledRealLLMResponseTest = false && listOf(apiUrl, token, model).all { it != null }
+    val enabledRealLLMResponseTest = false // listOf(apiUrl, token, model).all { it != null }
 
     if (!enabledRealLLMResponseTest) {
         println("WARNING: Test was disabled due to no configure for OpenAI in env vars, please add `OPENAI_URL`, `OPENAI_TOKEN` and `OPENAI_MODEL`.")
@@ -50,7 +51,7 @@ class TranslatorTest : FreeSpec({
         "translate test".config(enabled = enabledRealLLMResponseTest) {
             shouldNotRaise {
                 val translator = translator()
-                val result = translator.translate(PlainStr, Constants.TEXT1.lines())
+                val result = translator.translate(PlainStr, TestTexts.TEXT1.lines())
                 println("terms: ${translator.terms}")
                 println("translated: $result")
             }
@@ -68,7 +69,7 @@ class TranslatorTest : FreeSpec({
             }
             -- MCT:END --
         """.trimIndent()
-            val (terms, translated) = parseLLMResponse(response, 3)
+            val [terms, translated] = parseLLMResponse(response, 3)
             terms shouldBe mapOf("Iroha" to "彩叶")
             translated shouldBe listOf("a", "b", "c")
         }
@@ -86,17 +87,17 @@ class TranslatorTest : FreeSpec({
                 """{"no": "a TextComponent"}""",
             )
             context(Env()) {
-                val (_, result1) = raws1.strips(JsonStr)
+                val [_, result1] = raws1.strips(JsonStr)
 
                 val failures1 = result1.filterIsInstance<ComponentStrip.CannotStrip>()
 
                 if (failures1.isNotEmpty()) {
                     fail("Strip failed for: ${failures1.joinToString { it.original }}")
                 }
-                val (result2, _) = raws2.strips(JsonStr)
+                val [result2, _] = raws2.strips(JsonStr)
                 result2.size shouldBe 2
 
-                val (_, result3) = raw3.strips(JsonStr)
+                val [_, result3] = raw3.strips(JsonStr)
                 result3.filterIsInstance<ComponentStrip.NoComponent>().shouldNotBeEmpty()
             }
         }
@@ -113,7 +114,7 @@ class TranslatorTest : FreeSpec({
         "should destrip with correct format" {
             val source = "{\"color\":\"green\",\"text\":\"[Enabled]\"}"
             val strip = source.strip(source.inferFormatKind())
-            val result = strip.destrip("[已启用]") as Translated
+            val result = strip.destrip("[已启用]") as TranslationResult.Translated
             result.content shouldBe "{\"color\":\"green\",\"text\":\"[已启用]\"}"
         }
 
@@ -237,7 +238,7 @@ class TranslatorTest : FreeSpec({
                         parseLLMResponse(content, expectedSize)
                     }
 
-                val sources = (0 until 10).flatMap { Constants.TEXT1.lines() }
+                val sources = (0 until 10).flatMap { TestTexts.TEXT1.lines() }
 
                 val translator = LLMTranslator(
                     call = mockCall,
@@ -269,7 +270,7 @@ class TranslatorTest : FreeSpec({
                         shouldNotRaise {
                             translator.translate(
                                 groups = extractionGroup(FormatKind.PlainStr to "failing"),
-                                onCancel = { _, _ -> cancellationCalls.incrementAndGet() },
+                                onCancel = { _, _ -> val _ = cancellationCalls.incrementAndGet() },
                             )
                         }
                         null
@@ -367,7 +368,7 @@ private fun extractionGroup(vararg contents: Pair<FormatKind, String>): List<Ext
     DatapackExtractionGroup(
         source = "test",
         path = "test.mcfunction",
-        extractions = contents.mapIndexed { index, (format, content) ->
+        extractions = contents.mapIndexed { index, [format, content] ->
             DatapackExtraction.MCFunction(
                 indices = index..index,
                 content = content,
