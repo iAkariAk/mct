@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package mct.gui.pages
 
 import androidx.compose.animation.AnimatedVisibility

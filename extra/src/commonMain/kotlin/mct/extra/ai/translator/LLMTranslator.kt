@@ -37,7 +37,7 @@ data class LLMTranslationPrompts(
     val staticChecking: Boolean = Defaults.staticChecking
 ) {
     companion object Defaults {
-        val literatureStyle = """
+        const val literatureStyle = """
         - 使用简洁自然的语言，轻小说风格。
         - 保持原文的情感色彩和语气。
         - 不要过度意译，忠实于原文含义。
@@ -54,7 +54,7 @@ data class LLMTranslationPrompts(
 }
 
 
-private fun TermTable.render() = entries.joinToString("\n") { (source, target) ->
+private fun TermTable.render() = entries.joinToString("\n") { [source, target] ->
     "${source.trim()} => ${target.trim()}"
 }
 
@@ -122,11 +122,11 @@ class LLMTranslator internal constructor(
                 logger.info { "Skip: ${value.original}" }
             }
             val strippedCount =
-                translatableStrips.count { (_, strip) -> strip is ComponentStrip.Simplified }
+                translatableStrips.count { [_, strip] -> strip is ComponentStrip.Simplified }
             logger.debug { "Chunk $chunkIndex: ${strippedCount}/${translatableStrips.size} items were stripped to plain text; ${untranslatable.size}/${chunk.size} untranslatable items were skipped" }
             val chunkAsStr = chunk.joinToString("\n") { it.value }
             val termSnapshot = mutex.withLock { terms.toMap() }
-            val availableTerms = termSnapshot.filter { (source, _) -> chunkAsStr.contains(source, true) }
+            val availableTerms = termSnapshot.filter { [source, _] -> chunkAsStr.contains(source, true) }
             val message = buildString {
                 if (availableTerms.isNotEmpty()) {
                     append(availableTerms.render())
@@ -134,7 +134,7 @@ class LLMTranslator internal constructor(
                 }
                 appendLine("-- MCT:START --")
                 translatableStrips.filter { it.value !is ComponentStrip.Untranslatable }
-                    .map { (_, strip) ->
+                    .map { [_, strip] ->
                         val str = strip.stripOrOriginal()
                         str.replace("\n", "↠mctnl↠")
                     }.forEachIndexed { i, text ->
@@ -143,12 +143,12 @@ class LLMTranslator internal constructor(
             }
             logger.info { "Handling ${chunkIndex + 1} (total $totalChunkSize)" }
 
-            val (appendTermsRaw, appendedTranslatedRaw) = recover({
+            val [appendTermsRaw, appendedTranslatedRaw] = recover({
                 requestTranslation(
                     translatableStrips.size,
                     message,
                     format
-                ) { (_, result) ->
+                ) { [_, result] ->
                     val invalidated = result.withIndex().filter { (stripsIndex, value) ->
                         translatableStrips[stripsIndex].value is ComponentStrip.CannotStrip && value?.let {
                             it.isNotEmpty() && !format.validate(it)
@@ -351,7 +351,7 @@ private val REGEX_LLM_OUTPUT =
     """(?s)^-- MCT:TRANSLATED --\n(.*?)\n-- MCT:TERMS --\n(.*?)(?:\n-- MCT:END --)?\s*$""".toRegex2()
 
 internal fun parseLLMResponse(content: String, expectedSize: Int): Pair<TermTable, List<String?>> {
-    val (appendedTranslated, appendTermsStr) = REGEX_LLM_OUTPUT.matchEntire(content)?.destructured
+    val [appendedTranslated, appendTermsStr] = REGEX_LLM_OUTPUT.matchEntire(content)?.destructured
         ?: error("LLM responses invalidly: $content")
     val appendTerms = runCatching { Json.decodeFromString<TermTable>(appendTermsStr) }.getOrNull().orEmpty()
     val lines = appendedTranslated.lines()

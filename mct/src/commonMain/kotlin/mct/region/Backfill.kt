@@ -40,7 +40,7 @@ suspend fun MCTWorkspace.backfillRegion(replacementGroups: Iterable<RegionReplac
                 mgr.modify(group.coord) { region ->
                     val chunks = region.chunks.toMutableList()
                     group.replacements.groupBy { it.index }
-                        .forEach { (index, replacements) ->
+                        .forEach { [index, replacements] ->
                             val ddrg = replacements.map {
                                 DataPointerWithValue(it.nbt.pointer, it.nbt.content.replacement, it.nbt.content.format)
                             }.toReplacementGroups()

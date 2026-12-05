@@ -30,11 +30,11 @@ class Dropbox(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 }
 
 internal fun dropboxDirect(url: Url): Url {
-    val text = url.toString()
-    if ("dl=1" in text || "raw=1" in text) return url
-    val hash = text.indexOf('#')
-    val base = if (hash >= 0) text.substring(0, hash) else text
-    val fragment = if (hash >= 0) text.substring(hash) else ""
+    val urlString = url.toString()
+    if ("dl=1" in urlString || "raw=1" in urlString) return url
+    val hash = urlString.indexOf('#')
+    val base = if (hash >= 0) urlString.substring(0, hash) else urlString
+    val fragment = if (hash >= 0) urlString.substring(hash) else ""
     return Url(
         when {
             '?' !in base -> "$base?dl=1"

@@ -141,11 +141,11 @@ companion fun DataPointer.decodeFromString(str: String): DataPointer {
     }
     segments.add(buffer.toString())
 
-    return segments.foldRight(DataPointer.Terminator) { e, acc: DataPointer ->
+    return segments.foldRight(Terminator) { e, acc: DataPointer ->
         e.substringAfterOrNull('#')?.let {
-            DataPointer.Map(it, acc)
+            Map(it, acc)
         } ?: e.toIntOrNull()?.let {
-            DataPointer.List(it, acc)
+            List(it, acc)
         } ?: raise(DataPointerParseError("Can't parse $e as an int"))
     }
 }

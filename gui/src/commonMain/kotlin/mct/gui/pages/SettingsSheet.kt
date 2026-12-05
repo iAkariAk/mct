@@ -134,13 +134,20 @@ fun SettingsSheet(
                             GuiSettings.tokenThreshold.toFloat().coerceIn(sliderRange)
                         )
                     }
+                    val tokenSliderState = rememberSliderState(
+                        value = sliderValue,
+                        steps = 30,
+                        trackRange = sliderRange,
+                    )
 
                     Slider(
-                        value = sliderValue,
-                        onValueChange = { sliderValue = it },
+                        state = tokenSliderState,
+                        onValueChange = {
+                            tokenSliderState.value = it
+                            sliderValue = it
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                         onValueChangeFinished = { GuiSettings.tokenThreshold = sliderValue.toInt() },
-                        valueRange = sliderRange,
-                        steps = 30,
                     )
                     Text(
                         "${sliderValue.toInt()}",
@@ -169,13 +176,22 @@ fun SettingsSheet(
                             (GuiSettings.temperature ?: 1.0).toFloat().coerceIn(0f, 2f)
                         )
                     }
+                    val temperatureSliderState = rememberSliderState(
+                        value = sliderTemp,
+                        steps = 19,
+                        trackRange = 0f..2f,
+                    )
 
                     Slider(
-                        value = sliderTemp,
-                        onValueChange = { sliderTemp = it },
-                        onValueChangeFinished = { GuiSettings.temperature = sliderTemp.toDouble().coerceIn(0.0, 2.0) },
-                        valueRange = 0f..2f,
-                        steps = 19,
+                        state = temperatureSliderState,
+                        onValueChange = {
+                            temperatureSliderState.value = it
+                            sliderTemp = it
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        onValueChangeFinished = {
+                            GuiSettings.temperature = sliderTemp.toDouble().coerceIn(0.0, 2.0)
+                        },
                     )
                     Text(
                         oneDecimal(sliderTemp.toDouble()),
@@ -215,13 +231,22 @@ fun SettingsSheet(
                             GuiSettings.concurrency.toFloat().coerceIn(concurrencyRange)
                         )
                     }
+                    val concurrencySliderState = rememberSliderState(
+                        value = sliderConc,
+                        steps = 18,
+                        trackRange = concurrencyRange,
+                    )
 
                     Slider(
-                        value = sliderConc,
-                        onValueChange = { sliderConc = it },
-                        onValueChangeFinished = { GuiSettings.concurrency = sliderConc.toInt().coerceIn(1, 20) },
-                        valueRange = concurrencyRange,
-                        steps = 18,
+                        state = concurrencySliderState,
+                        onValueChange = {
+                            concurrencySliderState.value = it
+                            sliderConc = it
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        onValueChangeFinished = {
+                            GuiSettings.concurrency = sliderConc.toInt().coerceIn(1, 20)
+                        },
                     )
                     Text(
                         "${sliderConc.toInt()}  —  ${if (sliderConc.toInt() <= 1) "串行" else "并发"}",

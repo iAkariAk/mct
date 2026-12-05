@@ -3,7 +3,6 @@ package mct.gui.state
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -93,7 +92,6 @@ class SettingsController(
     }
 
     /** The first snapshot is skipped so startup writes nothing; [debounce] is a test seam. */
-    @OptIn(FlowPreview::class)
     suspend fun autoSave(debounce: Duration = AUTO_SAVE_DEBOUNCE) {
         snapshotFlow { apiSnapshot.value to themeSnapshot.value }
             .drop(1)

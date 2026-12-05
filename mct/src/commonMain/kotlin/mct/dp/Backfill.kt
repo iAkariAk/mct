@@ -24,7 +24,7 @@ suspend fun MCTWorkspace.backfillDatapack(replacementGroups: Iterable<DatapackRe
     val dispatcher = Dispatchers.IO.limitedParallelism(config.parallelism)
     replacementGroups.groupBy {
         datapackDir / it.source
-    }.forEach { (datapackPath, replacementGroups) ->
+    }.forEach { [datapackPath, replacementGroups] ->
         if (replacementGroups.isEmpty()) {
             logger.debug { "Skipping $datapackPath because its `replacementGroups` is empty" }
             return@forEach
@@ -36,9 +36,9 @@ suspend fun MCTWorkspace.backfillDatapack(replacementGroups: Iterable<DatapackRe
             val writing = walk.write {
                 !replacementGroups[it.path.unixString()]?.replacements.isNullOrEmpty()
             }
-            writing.forEach handleFile@{ (file, tmp1, tmp2, onNotChanged, onFailure) ->
-                val (getSource, closeSource) = tmp1
-                val (getSink, closeSink) = tmp2
+            writing.forEach handleFile@{ (file, tmp1, tmp2, _, onFailure) ->
+                val [getSource, closeSource] = tmp1
+                val [getSink, closeSink] = tmp2
                 val path = file.path
                 val replacementGroup = replacementGroups[path.unixString()]!!
                 val source = getSource()

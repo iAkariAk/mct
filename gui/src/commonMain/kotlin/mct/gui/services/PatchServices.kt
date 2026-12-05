@@ -60,7 +60,7 @@ suspend fun applyPatchFile(
     strategy: PatchStrategy,
 ) = withContext(ioDispatcher) {
     env.logger.info { "正在打开存档: $input" }
-    either<MCTError, Unit> {
+    either {
         val workspace = MCTWorkspace(input.toPath(), env)
         val patch = when (format) {
             PatchFormat.Mctp -> MCTPFile.decodeFromFile(patchPath.toPath())

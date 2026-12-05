@@ -51,14 +51,12 @@ fun PlatformFile.uriToRealPath(): String? {
         // `raw:/storage/...` is a real path; an opaque id or `msf:<id>` needs a `_data` query on this provider's uri.
         "com.android.providers.downloads.documents" -> {
             val raw = documentId.removePrefix("raw:").takeIf { it.startsWith("/") }
-            if (raw != null) {
-                raw
-            } else {
-                runCatching {
+            raw
+                ?: runCatching {
                     val id = documentId.removePrefix("msf:")
                     appContext.contentResolver
                         .query(
-                            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                             arrayOf("_data"),
                             "_id=?",
                             arrayOf(id),
@@ -66,7 +64,6 @@ fun PlatformFile.uriToRealPath(): String? {
                         )
                         ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
                 }.getOrNull()
-            }
         }
 
         // Document id is `<kind>:<media id>`; the path is one query away.

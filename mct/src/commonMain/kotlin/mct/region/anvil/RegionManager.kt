@@ -31,7 +31,7 @@ abstract class RegionManager<T : Region>(
         .filter { it.endsWith(".mca") && it.startsWith("r.") }
         .map { it.removeSurrounding("r.", ".mca") }
         .map { it.split(".", limit = 2) }
-        .mapNotNull { (x, y) ->
+        .mapNotNull { [x, y] ->
             nullable {
                 Coord(x.toIntOrNull().bind(), y.toIntOrNull().bind())
             }

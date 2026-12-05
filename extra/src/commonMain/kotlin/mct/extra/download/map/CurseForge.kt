@@ -28,9 +28,9 @@ class CurseForge(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) 
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
-        ensure("/members/" !in text) { SiteError.Unsupported(url, "author page, not a map page") }
-        val match = CURSEFORGE_WORLD.find(text)
+        val urlString = url.toString()
+        ensure("/members/" !in urlString) { SiteError.Unsupported(url, "author page, not a map page") }
+        val match = CURSEFORGE_WORLD.find(urlString)
             ?: raise(SiteError.Missing(url, "world"))
         val section = match.groupValues[1]
         val slug = match.groupValues[2]

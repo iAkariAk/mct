@@ -38,9 +38,9 @@ class Mega(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
-        val fragment = text.substringAfter('#', "")
-        if ("/folder/" in text || "#F!" in text) {
+        val urlString = url.toString()
+        val fragment = urlString.substringAfter('#', "")
+        if ("/folder/" in urlString || "#F!" in urlString) {
             downloadFolder(url, fragment, sink)
         } else {
             downloadFile(url, fragment, sink)
@@ -49,14 +49,14 @@ class Mega(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     private suspend fun downloadFile(url: Url, fragment: String, sink: Sink) {
-        val text = url.toString()
-        val id = firstGroup(text, MEGA_FILE_ID)
-            ?: firstGroup(text, MEGA_LEGACY_FILE_ID)
+        val urlString = url.toString()
+        val id = firstGroup(urlString, MEGA_FILE_ID)
+            ?: firstGroup(urlString, MEGA_LEGACY_FILE_ID)
             ?: raise(SiteError.Missing(url, "file id"))
         val encodedKey = megaKey(url, fragment)
-        ensure(encodedKey.isNotEmpty()) { SiteError.InvalidUrl(text, "missing key") }
+        ensure(encodedKey.isNotEmpty()) { SiteError.InvalidUrl(urlString, "missing key") }
         val key8 = megaA32(megaDecode(url, encodedKey))
-        if (key8.size < 8) raise(SiteError.InvalidUrl(text, "key is ${key8.size * 4} bytes"))
+        if (key8.size < 8) raise(SiteError.InvalidUrl(urlString, "key is ${key8.size * 4} bytes"))
         val response = api("n=$id", """[{"a":"g","g":1,"p":"$id"}]""")
         val node = response.firstOrNull() as? JsonObject
             ?: raise(SiteError.Unavailable(url, "file"))

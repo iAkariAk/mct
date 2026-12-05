@@ -151,7 +151,7 @@ class ProjectConfigEditor(
     suspend fun save(): Result<Unit> = saveLock.withLock {
         val snapshot = config
         isSaving = true
-        runCatching { with(env) { writeProjectConfig(directory, snapshot) } }
+        runCatching { context(env) { writeProjectConfig(directory, snapshot) } }
             .onSuccess { if (config == snapshot) isDirty = false }
             .also { isSaving = false }
     }

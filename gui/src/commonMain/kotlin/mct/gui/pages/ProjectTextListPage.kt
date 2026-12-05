@@ -356,8 +356,6 @@ private fun TextEntryRowContent(
     val keepOriginal = !translated && file == ProjectTextFile.Mappings
     ListItem(
         modifier = modifier.clickable(enabled = canEdit, onClick = onEdit),
-        // Opaque on purpose: a transparent row would tint every swipeable entry with the delete colour.
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         leadingContent = {
             Icon(
                 when {
@@ -374,14 +372,6 @@ private fun TextEntryRowContent(
                 modifier = Modifier.size(20.dp),
             )
         },
-        headlineContent = {
-            Text(
-                entry.source,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         supportingContent = {
             Text(
                 entry.target ?: file.emptyValueLabel,
@@ -391,6 +381,15 @@ private fun TextEntryRowContent(
                     keepOriginal -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.error
                 },
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        content = {
+            Text(
+                entry.source,
+                style = MaterialTheme.typography.bodyLarge,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )

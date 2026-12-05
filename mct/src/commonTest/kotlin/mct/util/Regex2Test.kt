@@ -60,12 +60,12 @@ class Regex2Test : FreeSpec({
     }
 
     "replace expands group references like the JVM" {
-        Regex2("(\\d+)-(\\d+)").replace("1-2 3-4", "${'$'}2:${'$'}1") shouldBe "2:1 4:3"
-        Regex2("(?<a>a)?(?<b>b)").replace("b", "[${'$'}{a}:${'$'}{b}]") shouldBe "[:b]"
-        Regex2("a.b").replace("a.b", "x${Regex2.escapeReplacement("${'$'}")}y") shouldBe "x${'$'}y"
-        Regex2("a").replace("a", "\\${'$'}") shouldBe "${'$'}"
+        Regex2("(\\d+)-(\\d+)").replace("1-2 3-4", $$"$2:$1") shouldBe "2:1 4:3"
+        Regex2("(?<a>a)?(?<b>b)").replace("b", $$"[${a}:${b}]") shouldBe "[:b]"
+        Regex2("a.b").replace("a.b", "x${Regex2.escapeReplacement($$"$")}y") shouldBe $$"x$y"
+        Regex2("a").replace("a", $$"\\$") shouldBe $$"$"
 
-        shouldThrow<IndexOutOfBoundsException> { Regex2("a").replace("a", "${'$'}1") }
+        shouldThrow<IndexOutOfBoundsException> { Regex2("a").replace("a", $$"$1") }
     }
 
     "replaceFirst replaces only the first match" {

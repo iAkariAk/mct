@@ -240,7 +240,7 @@ class ChatCompletionCallImpl internal constructor(
 
 private fun EnvHolder.noticeTokenConsume(usage: Usage?) {
     usage?.totalTokens?.let { tc ->
-        notifier.notify<AiSign>({ AiSign.ConsumeToken(tc) })
+        notifier.notify<AiSign> { AiSign.ConsumeToken(tc) }
     }
 }
 
@@ -250,6 +250,6 @@ private fun EnvHolder.postReasoning(
     terminated: Boolean,
 ) {
     if (reasoningContent != null || terminated) {
-        notifier.notify<AiSign>({ AiSign.Reasoning(reasoningContent ?: "", id, terminated) })
+        notifier.notify<AiSign> { AiSign.Reasoning(reasoningContent ?: "", id, terminated) }
     }
 }

@@ -1,10 +1,8 @@
-@file:OptIn(ExperimentalKotlinGradlePluginApi::class, ExperimentalWasmDsl::class, ExperimentalTime::class)
+@file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 @file:Suppress("UnstableApiUsage")
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.powerassert.gradle.PowerAssertCompilationFilter
-import kotlin.time.ExperimentalTime
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type as BKType
 
 plugins {
@@ -25,18 +23,6 @@ kotlin {
             }
         }
     }
-//  No support due to kmp-zip
-//    js {
-//        browser {
-//            testTask {
-//                useKarma {
-//                    useChromeHeadless()
-//                }
-//            }
-//        }
-//        nodejs { testTask { useMocha() } }
-//
-//    }
     wasmJs {
         browser()
         nodejs()

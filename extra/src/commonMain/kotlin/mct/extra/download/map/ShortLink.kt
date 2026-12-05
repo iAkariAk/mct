@@ -23,7 +23,6 @@ class ShortLink(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
         var [target, status] = redirectTarget(url)
         if (status == HttpStatusCode.MethodNotAllowed || status == HttpStatusCode.Forbidden) {
             target = redirectTarget(url, HttpMethod.Get).first

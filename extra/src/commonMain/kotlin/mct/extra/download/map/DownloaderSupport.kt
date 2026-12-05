@@ -13,6 +13,7 @@ import io.ktor.http.content.*
 import io.ktor.utils.io.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.io.okio.asKotlinxIoRawSink
 import kotlinx.serialization.SerialName
@@ -134,6 +135,7 @@ private suspend fun statusError(url: Url, response: HttpResponse): SiteError {
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        currentCoroutineContext().ensureActive()
         ""
     }
     val challenge = response.headers["cf-mitigated"]?.equals("challenge", true) == true ||

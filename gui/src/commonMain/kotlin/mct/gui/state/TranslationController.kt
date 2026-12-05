@@ -99,7 +99,11 @@ class TranslationController(
             }
             // Many OpenAI-compatible gateways lack `GET /models`; install the client anyway with an empty list and a warning.
             val models = withContext(ioDispatcher) {
-                runCatching { probedClient.listModels() }
+                runCatching { probedClient.listModels() }.onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }
                     .onFailure { error ->
                         logs.add(
                             LogEntry(

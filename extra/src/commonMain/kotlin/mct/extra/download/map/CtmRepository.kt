@@ -24,8 +24,8 @@ class CtmRepository(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(confi
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
-        if ("index.php" !in text && "action=" !in text) {
+        val urlString = url.toString()
+        if ("index.php" !in urlString && "action=" !in urlString) {
             return stream(url, sink)
         }
         val html = fetchPage(url)

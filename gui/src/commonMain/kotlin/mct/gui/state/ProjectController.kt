@@ -148,7 +148,7 @@ class ProjectController(
     /** Adopts an existing project; a directory without a readable `mct.toml` is rejected, not remembered. */
     fun importProject(directory: String) {
         scope.launch {
-            val read = runCatching { with(env) { readProjectConfig(directory) } }
+            val read = runCatching { context(env) { readProjectConfig(directory) } }
             val config = read.getOrNull()
             if (config == null) {
                 val reason = read.exceptionOrNull()?.message.orEmpty()
@@ -183,7 +183,7 @@ class ProjectController(
         val generation = ++loadGeneration
         isDataLoading = true
         scope.launch {
-            val readConfig = runCatching { knownConfig ?: with(env) { readProjectConfig(target.directory) } }
+            val readConfig = runCatching { knownConfig ?: context(env) { readProjectConfig(target.directory) } }
             val config = readConfig.getOrNull()
             if (generation != loadGeneration) return@launch
             if (config == null) {
@@ -197,7 +197,7 @@ class ProjectController(
 
             // The three tables are independent files; reading sequentially made a large mapping file delay the others.
             val readTables = runCatching {
-                with(env) {
+                context(env) {
                     coroutineScope {
                         val mappingsJob = async { readProjectMappings(target.directory, config.mappings) }
                         val termsJob = async { readProjectTerms(target.directory, config.terms) }
@@ -316,11 +316,11 @@ class ProjectController(
         val config = requireNotNull(editor) { "项目已关闭" }
         val pretty = config.prettyJson.value
         when (file) {
-            ProjectTextFile.Mappings -> with(env) {
+            ProjectTextFile.Mappings -> context(env) {
                 writeProjectMappings(directory, config.mappings.value, entries, pretty)
             }
 
-            ProjectTextFile.Terms -> with(env) {
+            ProjectTextFile.Terms -> context(env) {
                 writeProjectTerms(directory, config.terms.value, entries, pretty)
             }
 
@@ -360,7 +360,7 @@ class ProjectController(
                     snackbar.showSnackbar("有文件未能保存，已取消「${action.label}」")
                     return@launch
                 }
-                with(env) {
+                context(env) {
                     when (action) {
                         ProjectAction.Download -> downloadProject(directory)
                         ProjectAction.Update -> updateProject(directory)
@@ -458,7 +458,7 @@ class ProjectController(
         }
         initError = null
         operations.launch {
-            val root = with(env) {
+            val root = context(env) {
                 initialiseProject(form.directory, form.name, form.source, form.engine)
             }
             isInitDialogVisible = false

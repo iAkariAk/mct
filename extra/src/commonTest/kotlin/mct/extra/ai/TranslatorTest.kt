@@ -10,8 +10,10 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import mct.Env
 import mct.Logger
@@ -272,6 +274,9 @@ class TranslatorTest : FreeSpec({
                         }
                         null
                     } catch (e: Throwable) {
+                        if (e is CancellationException) {
+                            ensureActive()
+                        }
                         e
                     }
 
@@ -292,58 +297,59 @@ class TranslatorTest : FreeSpec({
                         },
                     )
 
-                    context(testEnv) {
-                        val translator = LLMTranslator(
-                            call = testChatCompletionCall(testEnv),
-                            requestTranslation = { expectedSize, message, format, _ ->
-                                when (format) {
-                                    PlainStr -> when {
-                                        "plain-completed" in message ->
-                                            emptyMap<String, String>() to List(expectedSize) { "translated-completed" }
+                    val translator = LLMTranslator(
+                        call = testChatCompletionCall(testEnv),
+                        requestTranslation = { expectedSize, message, format, _ ->
+                            when (format) {
+                                PlainStr -> when {
+                                    "plain-completed" in message ->
+                                        emptyMap<String, String>() to List(expectedSize) { "translated-completed" }
 
-                                        "plain-blocked" in message -> awaitCancellation()
-                                        else -> error("Unexpected plain-text request: $message")
-                                    }
-
-                                    JsonStr -> {
-                                        plainChunkCommitted.await()
-                                        throw ExpectedTranslationFailure()
-                                    }
-
-                                    else -> error("Unexpected format: $format")
+                                    "plain-blocked" in message -> awaitCancellation()
+                                    else -> error("Unexpected plain-text request: $message")
                                 }
-                            },
-                            defaultTerms = emptyMap(),
-                            tokenThreshold = 1,
-                            concurrency = 2,
-                        )
 
-                        val thrown = try {
-                            withTimeout(5.seconds) {
-                                shouldNotRaise {
-                                    translator.translate(
-                                        groups = extractionGroup(
-                                            FormatKind.PlainStr to "plain-completed",
-                                            FormatKind.PlainStr to "plain-blocked",
-                                            FormatKind.JsonStr to "json-failing",
-                                        ),
-                                        concurrentByKind = true,
-                                        onCancel = { _, salvaged ->
-                                            cancellationCalls.incrementAndGet()
-                                            rescued = salvaged
-                                        },
-                                    )
+                                JsonStr -> {
+                                    plainChunkCommitted.await()
+                                    throw ExpectedTranslationFailure()
                                 }
+
+                                else -> error("Unexpected format: $format")
                             }
-                            null
-                        } catch (e: Throwable) {
-                            e
-                        }
+                        },
+                        defaultTerms = emptyMap(),
+                        tokenThreshold = 1,
+                        concurrency = 2,
+                    )
 
-                        cancellationCalls.get() shouldBe 1
-                        rescued shouldBe mapOf("plain-completed" to "translated-completed")
-                        thrown.shouldBeInstanceOf<ExpectedTranslationFailure>()
+                    val thrown = try {
+                        withTimeout(5.seconds) {
+                            shouldNotRaise {
+                                translator.translate(
+                                    groups = extractionGroup(
+                                        FormatKind.PlainStr to "plain-completed",
+                                        FormatKind.PlainStr to "plain-blocked",
+                                        FormatKind.JsonStr to "json-failing",
+                                    ),
+                                    concurrentByKind = true,
+                                    onCancel = { _, salvaged ->
+                                        cancellationCalls.incrementAndGet()
+                                        rescued = salvaged
+                                    },
+                                )
+                            }
+                        }
+                        null
+                    } catch (e: Throwable) {
+                        if (e is CancellationException) {
+                            ensureActive()
+                        }
+                        e
                     }
+
+                    cancellationCalls.get() shouldBe 1
+                    rescued shouldBe mapOf("plain-completed" to "translated-completed")
+                    thrown.shouldBeInstanceOf<ExpectedTranslationFailure>()
                 }
             }
         }

@@ -25,6 +25,7 @@ import mct.gui.pages.*
 import mct.gui.platform.revealInFileExplorer
 import mct.gui.platform.shellBottomInsetPadding
 import mct.gui.services.*
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun App(vm: AppViewModel, modifier: Modifier = Modifier) {
@@ -42,7 +43,7 @@ fun App(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     LaunchedEffect(apiUrl, apiToken) {
         // Avoid opening a client and listing models for every keystroke.
-        delay(500)
+        delay(500.milliseconds)
         vm.translation.setupApiClient()
     }
 
@@ -141,266 +142,272 @@ private fun AppContent(vm: AppViewModel) {
         label = "tab-content",
     ) { tab ->
         // Project and toolbox own their function area and scrolling, so they bypass the shared surface and scroll column.
-        if (tab == Tab.Project) {
-            ProjectNavigationHost(
-                controller = vm.project,
-                isRunning = vm.operations.isRunning,
-            )
-        } else if (tab == Tab.Toolbox) {
-            ToolboxPanel(
-                state = vm.toolboxState,
-                onStateChange = setToolboxState,
-                isRunning = vm.operations.isRunning,
-                onRunOperation = { operation ->
-                    vm.operations.launch {
-                        val state = vm.toolboxState
-                        with(vm.env) {
-                            when (operation) {
-                                ToolboxOperation.PointerTest -> {
-                                    val result = runPointerTest(
-                                        state.pointerKind.key,
-                                        state.pointerPatternPath.takeIf { it.isNotBlank() },
-                                        state.noBuiltin,
-                                        state.pointerInput,
+        when (tab) {
+            Tab.Project -> {
+                ProjectNavigationHost(
+                    controller = vm.project,
+                    isRunning = vm.operations.isRunning,
+                )
+            }
+
+            Tab.Toolbox -> {
+                ToolboxPanel(
+                    state = vm.toolboxState,
+                    onStateChange = setToolboxState,
+                    isRunning = vm.operations.isRunning,
+                    onRunOperation = { operation ->
+                        vm.operations.launch {
+                            val state = vm.toolboxState
+                            context(vm.env) {
+                                when (operation) {
+                                    ToolboxOperation.PointerTest -> {
+                                        val result = runPointerTest(
+                                            state.pointerKind.key,
+                                            state.pointerPatternPath.takeIf { it.isNotBlank() },
+                                            state.noBuiltin,
+                                            state.pointerInput,
+                                        )
+                                        // Read state at write time: the panel stays usable during the run, so writing back the pre-run snapshot would revert edits.
+                                        vm.toolboxState = vm.toolboxState.copy(pointerResult = result.toString())
+                                    }
+
+                                    ToolboxOperation.PatternInspect -> {
+                                        val dump = inspectPattern(state.patternPatterns)
+                                        vm.toolboxState = vm.toolboxState.copy(patternResult = dump)
+                                    }
+
+                                    // Preview derives its content from the field, so its branch is intentionally a no-op.
+                                    ToolboxOperation.ComponentPreview -> Unit
+
+                                    ToolboxOperation.Convert -> convertFormats(state.convert)
+                                    // Only the load goes through this dispatch; the page's export/overwrite buttons act on the held map, not a one-shot form.
+                                    ToolboxOperation.MapFile -> vm.mapTool.load(state.map.input)
+                                    ToolboxOperation.ExportSnbt -> runExportSnbt(
+                                        state.exportInput,
+                                        state.exportOutput,
                                     )
-                                    // Read state at write time: the panel stays usable during the run, so writing back the pre-run snapshot would revert edits.
-                                    vm.toolboxState = vm.toolboxState.copy(pointerResult = result.toString())
-                                }
 
-                                ToolboxOperation.PatternInspect -> {
-                                    val dump = inspectPattern(state.patternPatterns)
-                                    vm.toolboxState = vm.toolboxState.copy(patternResult = dump)
-                                }
-
-                                // Preview derives its content from the field, so its branch is intentionally a no-op.
-                                ToolboxOperation.ComponentPreview -> Unit
-
-                                ToolboxOperation.Convert -> convertFormats(state.convert)
-                                // Only the load goes through this dispatch; the page's export/overwrite buttons act on the held map, not a one-shot form.
-                                ToolboxOperation.MapFile -> vm.mapTool.load(state.map.input)
-                                ToolboxOperation.ExportSnbt -> runExportSnbt(
-                                    state.exportInput,
-                                    state.exportOutput,
-                                )
-
-                                ToolboxOperation.FlattenPool -> flattenTextPool(
-                                    state.poolInput, state.poolOutput, state.poolKind.key, state.poolSimply
-                                )
-
-                                ToolboxOperation.UnflattenPool -> unflattenTextPool(
-                                    state.poolInput,
-                                    state.mappingInput,
-                                    state.poolOutput,
-                                    state.dataVersion.toIntOrNull(),
-                                )
-
-                                ToolboxOperation.GenerateMtlx -> generateMtlxTemplate(
-                                    state.poolInput, state.poolOutput, state.mtlxSource
-                                )
-
-                                ToolboxOperation.TranslateMtlx -> translateByMtlx(
-                                    state.mtlxInput, state.poolInput, state.poolOutput
-                                )
-
-                                ToolboxOperation.ReplaceAll -> replaceAllExtractions(
-                                    state.poolInput,
-                                    state.poolOutput,
-                                    state.replacement,
-                                    state.dataVersion.toIntOrNull(),
-                                )
-
-                                ToolboxOperation.ExportSchema -> exportPatternSchema(
-                                    when (state.schemaKind) {
-                                        SchemaKind.Command -> PatternSchemaKind.Command
-                                        SchemaKind.DataPointer -> PatternSchemaKind.DataPointer
-                                        SchemaKind.CommandRegex -> PatternSchemaKind.CommandRegex
-                                    },
-                                    state.poolOutput,
-                                )
-
-                                ToolboxOperation.CommandTest -> {
-                                    val matches = testCommandPatterns(
-                                        state.commandInput,
-                                        state.commandPatterns,
+                                    ToolboxOperation.FlattenPool -> flattenTextPool(
+                                        state.poolInput, state.poolOutput, state.poolKind.key, state.poolSimply
                                     )
-                                    vm.toolboxState = vm.toolboxState.copy(
-                                        commandResult = matches.joinToString("\n") {
-                                            "[${it.start}, ${it.endExclusive}) ${it.content}"
-                                        }.ifBlank { "未匹配到可提取文本。" },
-                                    )
-                                }
 
-                                ToolboxOperation.DownloadOfficialLanguage -> either {
-                                    downloadOfficialLanguages(
-                                        state.officialMinecraftVersion,
-                                        state.officialOutput,
-                                        state.officialConcurrency.toInt(),
+                                    ToolboxOperation.UnflattenPool -> unflattenTextPool(
+                                        state.poolInput,
+                                        state.mappingInput,
+                                        state.poolOutput,
+                                        state.dataVersion.toIntOrNull(),
                                     )
-                                }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
 
-                                ToolboxOperation.CombineOfficialLanguage -> combineOfficialLanguages(
-                                    state.officialSourceLanguage,
-                                    state.officialTargetLanguage,
-                                    state.poolOutput,
-                                )
-                            }
-                        }
-                    }
-                },
-                onCancelOperation = vm.operations::cancel,
-                mapController = vm.mapTool,
-            )
-        } else {
-            FunctionSurface(Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                        .verticalScroll(tabScrollStates.getValue(tab)),
-                ) {
-                    when (tab) {
-                        Tab.Extract -> ExtractPanel(
-                            state = vm.extractState,
-                            onStateChange = setExtractState,
-                            isRunning = vm.operations.isRunning,
-                            onRun = {
-                                vm.operations.launch {
-                                    with(vm.env) {
-                                        runExtraction(
-                                            vm.extractState.input,
-                                            vm.extractState.output,
-                                            vm.extractState.mode.key,
-                                            vm.extractState.patterns,
+                                    ToolboxOperation.GenerateMtlx -> generateMtlxTemplate(
+                                        state.poolInput, state.poolOutput, state.mtlxSource
+                                    )
+
+                                    ToolboxOperation.TranslateMtlx -> translateByMtlx(
+                                        state.mtlxInput, state.poolInput, state.poolOutput
+                                    )
+
+                                    ToolboxOperation.ReplaceAll -> replaceAllExtractions(
+                                        state.poolInput,
+                                        state.poolOutput,
+                                        state.replacement,
+                                        state.dataVersion.toIntOrNull(),
+                                    )
+
+                                    ToolboxOperation.ExportSchema -> exportPatternSchema(
+                                        when (state.schemaKind) {
+                                            SchemaKind.Command -> PatternSchemaKind.Command
+                                            SchemaKind.DataPointer -> PatternSchemaKind.DataPointer
+                                            SchemaKind.CommandRegex -> PatternSchemaKind.CommandRegex
+                                        },
+                                        state.poolOutput,
+                                    )
+
+                                    ToolboxOperation.CommandTest -> {
+                                        val matches = testCommandPatterns(
+                                            state.commandInput,
+                                            state.commandPatterns,
+                                        )
+                                        vm.toolboxState = vm.toolboxState.copy(
+                                            commandResult = matches.joinToString("\n") {
+                                                "[${it.start}, ${it.endExclusive}) ${it.content}"
+                                            }.ifBlank { "未匹配到可提取文本。" },
                                         )
                                     }
-                                }
-                            })
 
-                        Tab.Translate -> TranslatePanel(
-                            state = vm.translation.state,
-                            onStateChange = setTranslateState,
-                            translationProgress = { vm.translation.progress },
-                            translationStatus = { vm.translation.status },
-                            isRunning = vm.operations.isTranslating,
-                            onRun = {
-                                vm.translation.resetProgress()
-                                vm.reasoning.clear()
-                                vm.operations.launch(isTranslation = true) {
-                                    with(vm.env) {
-                                        either {
-                                            runTranslation(
-                                                input = vm.translation.state.input,
-                                                output = vm.translation.state.output,
-                                                mappingOutput = vm.translation.state.mappingOutput,
-                                                termOutput = vm.translation.state.termOutput,
-                                                termPath = vm.translation.state.existingTermPath.ifBlank { null },
-                                                cachesPath = vm.translation.state.cachesPath.ifBlank { null },
-                                                literatureStyle = vm.translation.state.literatureStyle,
-                                                targetLanguage = vm.translation.state.targetLanguage,
-                                                handleGradientAggressively = vm.translation.state.handleGradientAggressively,
-                                                mapInfo = vm.translation.state.mapInfo,
-                                                extraPrompts = vm.translation.state.extraPrompts.ifBlank { null },
-                                                staticChecking = vm.translation.state.staticChecking,
-                                                dataVersion = vm.translation.state.dataVersion.toIntOrNull(),
-                                                engine = vm.translation.state.engine,
-                                                api = vm.translation.state.api,
+                                    ToolboxOperation.DownloadOfficialLanguage -> either {
+                                        downloadOfficialLanguages(
+                                            state.officialMinecraftVersion,
+                                            state.officialOutput,
+                                            state.officialConcurrency.toInt(),
+                                        )
+                                    }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
+
+                                    ToolboxOperation.CombineOfficialLanguage -> combineOfficialLanguages(
+                                        state.officialSourceLanguage,
+                                        state.officialTargetLanguage,
+                                        state.poolOutput,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onCancelOperation = vm.operations::cancel,
+                    mapController = vm.mapTool,
+                )
+            }
+
+            else -> {
+                FunctionSurface(Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                            .verticalScroll(tabScrollStates.getValue(tab)),
+                    ) {
+                        when (tab) {
+                            Tab.Extract -> ExtractPanel(
+                                state = vm.extractState,
+                                onStateChange = setExtractState,
+                                isRunning = vm.operations.isRunning,
+                                onRun = {
+                                    vm.operations.launch {
+                                        context(vm.env) {
+                                            runExtraction(
+                                                vm.extractState.input,
+                                                vm.extractState.output,
+                                                vm.extractState.mode.key,
+                                                vm.extractState.patterns,
+                                            )
+                                        }
+                                    }
+                                })
+
+                            Tab.Translate -> TranslatePanel(
+                                state = vm.translation.state,
+                                onStateChange = setTranslateState,
+                                translationProgress = { vm.translation.progress },
+                                translationStatus = { vm.translation.status },
+                                isRunning = vm.operations.isTranslating,
+                                onRun = {
+                                    vm.translation.resetProgress()
+                                    vm.reasoning.clear()
+                                    vm.operations.launch(isTranslation = true) {
+                                        with(vm.env) {
+                                            either {
+                                                runTranslation(
+                                                    input = vm.translation.state.input,
+                                                    output = vm.translation.state.output,
+                                                    mappingOutput = vm.translation.state.mappingOutput,
+                                                    termOutput = vm.translation.state.termOutput,
+                                                    termPath = vm.translation.state.existingTermPath.ifBlank { null },
+                                                    cachesPath = vm.translation.state.cachesPath.ifBlank { null },
+                                                    literatureStyle = vm.translation.state.literatureStyle,
+                                                    targetLanguage = vm.translation.state.targetLanguage,
+                                                    handleGradientAggressively = vm.translation.state.handleGradientAggressively,
+                                                    mapInfo = vm.translation.state.mapInfo,
+                                                    extraPrompts = vm.translation.state.extraPrompts.ifBlank { null },
+                                                    staticChecking = vm.translation.state.staticChecking,
+                                                    dataVersion = vm.translation.state.dataVersion.toIntOrNull(),
+                                                    engine = vm.translation.state.engine,
+                                                    api = vm.translation.state.api,
+                                                    onFailure = {
+                                                        vm.scope.launch {
+                                                            vm.snackbarHostState.showSnackbar(it.message)
+                                                        }
+                                                    },
+                                                    clientManager = vm.translation.clientManager,
+                                                    onCancel = { _, salvaged ->
+                                                        vm.logs.add(
+                                                            LogEntry(
+                                                                null,
+                                                                "翻译被取消，已保存 ${salvaged.size} 条已翻译文本"
+                                                            )
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
+                                    }
+                                },
+                                onCancel = { vm.operations.cancel() },
+                                onOptimizePrompt = { vm.translation.optimizeLiteratureStyle() })
+
+                            Tab.TermExtract -> TermExtractPanel(
+                                state = vm.termExtractState,
+                                onStateChange = setTermExtractState,
+                                isRunning = vm.operations.isRunning,
+                                onRun = {
+                                    vm.reasoning.clear()
+                                    vm.operations.launch {
+                                        context(vm.env) {
+                                            runTermExtraction(
+                                                clientManager = vm.translation.clientManager,
+                                                input = vm.termExtractState.input,
+                                                output = vm.termExtractState.output,
+                                                termPath = vm.termExtractState.existingTermPath.takeIf { it.isNotBlank() },
+                                                targetLanguage = vm.termExtractState.targetLanguage,
+                                                literatureStyle = vm.termExtractState.literatureStyle,
+                                                mapInfo = vm.termExtractState.mapInfo,
+                                                extraPrompts = vm.termExtractState.extraPrompts.ifBlank { null },
                                                 onFailure = {
                                                     vm.scope.launch {
-                                                        vm.snackbarHostState.showSnackbar(it.message)
+                                                        vm.snackbarHostState.showSnackbar(it)
                                                     }
-                                                },
-                                                clientManager = vm.translation.clientManager,
-                                                onCancel = { _, salvaged ->
-                                                    vm.logs.add(
-                                                        LogEntry(
-                                                            null,
-                                                            "翻译被取消，已保存 ${salvaged.size} 条已翻译文本"
-                                                        )
-                                                    )
                                                 },
                                             )
                                         }
-                                    }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
-                                }
-                            },
-                            onCancel = { vm.operations.cancel() },
-                            onOptimizePrompt = { vm.translation.optimizeLiteratureStyle() })
+                                    }
+                                },
+                                onCancel = { vm.operations.cancel() })
 
-                        Tab.TermExtract -> TermExtractPanel(
-                            state = vm.termExtractState,
-                            onStateChange = setTermExtractState,
-                            isRunning = vm.operations.isRunning,
-                            onRun = {
-                                vm.reasoning.clear()
-                                vm.operations.launch {
-                                    with(vm.env) {
-                                        runTermExtraction(
-                                            clientManager = vm.translation.clientManager,
-                                            input = vm.termExtractState.input,
-                                            output = vm.termExtractState.output,
-                                            termPath = vm.termExtractState.existingTermPath.takeIf { it.isNotBlank() },
-                                            targetLanguage = vm.termExtractState.targetLanguage,
-                                            literatureStyle = vm.termExtractState.literatureStyle,
-                                            mapInfo = vm.termExtractState.mapInfo,
-                                            extraPrompts = vm.termExtractState.extraPrompts.ifBlank { null },
-                                            onFailure = {
-                                                vm.scope.launch {
-                                                    vm.snackbarHostState.showSnackbar(it)
-                                                }
-                                            },
+                            Tab.Backfill -> BackfillPanel(
+                                state = vm.backfillState,
+                                onStateChange = setBackfillState,
+                                isRunning = vm.operations.isRunning,
+                                onRun = {
+                                    vm.operations.launch {
+                                        runBackfill(
+                                            vm.env,
+                                            vm.backfillState.input,
+                                            vm.backfillState.replacements,
+                                            vm.backfillState.mode.key,
                                         )
                                     }
-                                }
-                            },
-                            onCancel = { vm.operations.cancel() })
+                                })
 
-                        Tab.Backfill -> BackfillPanel(
-                            state = vm.backfillState,
-                            onStateChange = setBackfillState,
-                            isRunning = vm.operations.isRunning,
-                            onRun = {
-                                vm.operations.launch {
-                                    runBackfill(
-                                        vm.env,
-                                        vm.backfillState.input,
-                                        vm.backfillState.replacements,
-                                        vm.backfillState.mode.key,
-                                    )
-                                }
-                            })
-
-                        Tab.Patch -> PatchPanel(
-                            state = vm.patchState,
-                            onStateChange = setPatchState,
-                            isRunning = vm.operations.isRunning,
-                            onCreate = {
-                                vm.operations.launch {
-                                    val state = vm.patchState.create
-                                    with(vm.env) {
-                                        createPatchFile(
-                                            input = state.input,
-                                            mappingPath = state.mapping,
-                                            output = state.output,
-                                            kind = state.kind,
-                                            format = state.format,
-                                            validation = state.validation,
-                                            patterns = state.patterns,
-                                        )
+                            Tab.Patch -> PatchPanel(
+                                state = vm.patchState,
+                                onStateChange = setPatchState,
+                                isRunning = vm.operations.isRunning,
+                                onCreate = {
+                                    vm.operations.launch {
+                                        val state = vm.patchState.create
+                                        context(vm.env) {
+                                            createPatchFile(
+                                                input = state.input,
+                                                mappingPath = state.mapping,
+                                                output = state.output,
+                                                kind = state.kind,
+                                                format = state.format,
+                                                validation = state.validation,
+                                                patterns = state.patterns,
+                                            )
+                                        }
                                     }
-                                }
-                            },
-                            onApply = {
-                                vm.operations.launch {
-                                    val state = vm.patchState.apply
-                                    with(vm.env) {
-                                        applyPatchFile(
-                                            input = state.input,
-                                            patchPath = state.patch,
-                                            format = state.format,
-                                            strategy = state.strategy,
-                                        )
+                                },
+                                onApply = {
+                                    vm.operations.launch {
+                                        val state = vm.patchState.apply
+                                        context(vm.env) {
+                                            applyPatchFile(
+                                                input = state.input,
+                                                patchPath = state.patch,
+                                                format = state.format,
+                                                strategy = state.strategy,
+                                            )
+                                        }
                                     }
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
                 }
             }

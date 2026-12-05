@@ -11,6 +11,7 @@ import kotlinx.coroutines.isActive
 import mct.extra.ai.AiSign
 import mct.gui.model.GuiSettings
 import mct.gui.util.nowMillis
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val BATCH_WINDOW_MILLIS = 32L
 private const val MAX_BATCH_SIZE = 512
@@ -58,7 +59,7 @@ class ReasoningState {
         val batch = ArrayList<AiSign.Reasoning>(MAX_BATCH_SIZE)
         while (currentCoroutineContext().isActive) {
             batch += queue.receive()
-            delay(BATCH_WINDOW_MILLIS)
+            delay(BATCH_WINDOW_MILLIS.milliseconds)
             while (batch.size < MAX_BATCH_SIZE) {
                 batch += queue.tryReceive().getOrNull() ?: break
             }

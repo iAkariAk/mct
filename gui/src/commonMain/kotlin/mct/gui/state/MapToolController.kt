@@ -30,7 +30,7 @@ class MapToolController(
         private set
 
     fun load(path: String) = action {
-        val decoded = with(env) { readMapFile(path) }
+        val decoded = context(env) { readMapFile(path) }
         mapFile = decoded
         loadedPath = path
         env.logger.info { "已加载地图文件: $path" }
@@ -39,7 +39,7 @@ class MapToolController(
 
     fun saveImage(output: String, format: MapImageFormat) = action {
         val bytes = encodeMapImage(mapBitmap(requireMap()), format)
-        with(env) { writeMapImage(output, bytes) }
+        context(env) { writeMapImage(output, bytes) }
         env.logger.info { "已导出地图图像（${format.label}）: $output" }
         MapToolStatus("已导出地图图像（${format.label}）: $output")
     }
@@ -53,7 +53,7 @@ class MapToolController(
             val bytes = env.fs.read(imagePath.toPath()) { readByteArray() }
             map.copy(data = map.data.copy(colors = mapColors(decodeMapImage(bytes))))
         }
-        with(env) { writeMapFile(path, updated) }
+        context(env) { writeMapFile(path, updated) }
         mapFile = updated
         env.logger.info { "已复写地图图像: $imagePath -> $path" }
         MapToolStatus("已复写地图图像: $path")

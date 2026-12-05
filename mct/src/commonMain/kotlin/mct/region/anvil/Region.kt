@@ -82,7 +82,7 @@ value class ChunkOffset(
     val sectorUsedCount: UByte get() = (raw and 0xFFu).toUByte()
 
     companion object {
-        val EMPTY_RAW = 0x00000000u
+        const val EMPTY_RAW = 0x00000000u
         val EMPTY = ChunkOffset(EMPTY_RAW)
 
         inline fun ChunkOffset(sectorOffset: UInt, sectorUsedCount: UByte): ChunkOffset {

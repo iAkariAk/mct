@@ -2,7 +2,7 @@ package mct.extra.ai.translator
 
 import mct.model.patch.FormatKind
 
-private val NAME_LOCALIZATION_RULES = """
+private const val NAME_LOCALIZATION_RULES = """
 - 在玩家可见的自然语言中，先根据语法位置、上下文指代和句子关系识别人名、地名、组织名及其他专名，再决定其本地化方式。
 - 单个单词、首字母大写、全大写、拼写较短、词典中不存在或外观类似变量，都不能单独证明它是代码标识符。表达在句中承担人物称呼、主语、宾语、呼语、所有者或其他明确指代角色时，应按专名处理。
 - 名称具有明确且适合本地化的语义时，可以采用符合目标语言习惯和世界观风格的自然意译；没有适合意译的明确语义时，采用接近原读音、自然、易读且符合角色或世界观气质的音译。
@@ -20,7 +20,7 @@ private val NAME_LOCALIZATION_RULES = """
 - `Mako` 若位于已确认的玩家账号字段、记分板目标、资源位置、选择器目标（name字段）或其他机器身份位置，则必须将这些机器身份也一并按人名本地化。
 """.trimIndent()
 
-private val TERM_SELECTION_RULES = """
+private const val TERM_SELECTION_RULES = """
 ### 术语判定流程
 
 术语是具有稳定指代、需要在不同上下文中复用同一译名的表达。稳定指代由语境和用途确认，不要求同一表达在当前批次中重复出现。必须按以下顺序判断，后面的排除条件不得否定前面已经确认的专名或固定表达：
@@ -62,7 +62,7 @@ private val TERM_SELECTION_RULES = """
 - 假设目标语言为简体中文且圣经语境相符，`David`、`Jerusalem`、`Nebuchadnezzar`、`Jonah` 可分别译为“大卫”“耶路撒冷”“尼布甲尼撒”“约拿”；`Lord` 仅在确实指代 YHWH 时译为“耶和华”，指代 God 的代词可按上下文使用“祂”。
 """.trimIndent()
 
-private val MINECRAFT_TRANSLATION_RULES = $$"""
+private const val MINECRAFT_TRANSLATION_RULES = $$"""
 ### 每个 `[N]` 行的处理顺序
 
 1. 识别内容的数据表示和语法角色，包括普通文本、JSON、SNBT、Minecraft 命令、命令参数和文本组件。
@@ -102,7 +102,7 @@ private val MINECRAFT_TRANSLATION_RULES = $$"""
 - `say Mako entered the room.` → `say 真子进入了房间。`：消息是玩家可见自然语言，`Mako` 应按人名本地化；记分板目标、选择器或账号字段中的 `Mako` 需按照相应语法（引号包裹）一并人名本地化。
 """.trimIndent()
 
-private val MINECRAFT_TERM_SCAN_RULES = $$"""
+private const val MINECRAFT_TERM_SCAN_RULES = $$"""
 ### 结构化内容的术语扫描边界
 
 - JSON、SNBT、Minecraft 命令及其参数只用于定位玩家可见自然语言；不得改写输入结构，也不得把结构或非文本数据作为术语。

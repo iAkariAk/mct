@@ -105,9 +105,7 @@ class RootBuilderScope {
         builder: CommandBuilderPreConditionScope.() -> Unit,
     ) {
         val scope = CommandBuilderPreConditionScope(command)
-        context(this) {
-            scope.builder()
-        }
+        scope.builder()
         val p = patterns(command)
         p.addAll(scope.result)
     }
@@ -119,8 +117,6 @@ class RootBuilderScope {
 
 fun PatternSet(builder: RootBuilderScope.() -> Unit): ExtractPatternSet {
     val scope = RootBuilderScope()
-    context(scope) {
-        scope.builder()
-    }
+    scope.builder()
     return scope.patterns
 }

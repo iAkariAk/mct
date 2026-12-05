@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.io.PrintStream
 import java.nio.charset.Charset
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Android and desktop share this byte for byte: the CLI is a JVM library and so are the swap primitives. */
 context(env: Env)
@@ -42,7 +43,7 @@ internal actual suspend fun runCliCommand(arguments: List<String>) {
                     .apply { configureContext { terminal = Terminal(ansiLevel = AnsiLevel.ANSI16) } }
                     .main(cliArguments.toTypedArray())
                 // The CLI's logger prints from its own single-thread dispatcher, so its last lines can arrive after the command returns.
-                delay(150)
+                delay(150.milliseconds)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RuntimeException) {

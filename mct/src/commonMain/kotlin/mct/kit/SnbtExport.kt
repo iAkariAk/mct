@@ -9,7 +9,7 @@ import mct.util.toSnbt
 import okio.Path
 
 suspend fun MCTWorkspace.exportRegionSnbt(outputDir: Path) = coroutineScope {
-    dimensions.forEach { (_, dimension) ->
+    dimensions.forEach { [_, dimension] ->
         listOfNotNull(dimension.regionRawMgr, dimension.poiRawMgr, dimension.entitiesRawMgr).forEach { mgr ->
             launch(Dispatchers.IO) {
                 val relative = mgr.path.relativeTo(rootDir)

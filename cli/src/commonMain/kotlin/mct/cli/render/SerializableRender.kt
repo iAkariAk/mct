@@ -29,8 +29,7 @@ private data class CollectionState(
     val size: Int,
     var index: Int = 0,
     val list: MutableList<Widget> = mutableListOf()
-) : EncoderState {
-}
+) : EncoderState
 
 private data class StructureState(
     val map: MutableMap<String, Widget> = mutableMapOf(),
@@ -103,7 +102,7 @@ private class WidgetEncoder : AbstractEncoder() {
 
                 body {
                     style = green
-                    state.map.forEach { (k, v) ->
+                    state.map.forEach { [k, v] ->
                         row {
                             cell(k) {
                                 overflowWrap = OverflowWrap.ELLIPSES

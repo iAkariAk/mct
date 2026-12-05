@@ -18,6 +18,7 @@ private inline fun displayWhenFailure(raw: String, block: () -> Unit) {
     }
 }
 
+@Suppress("UnusedReceiverParameter")
 private companion fun MTLPaser.singleOf(mtl: String): MTLMapping = parse(mtl).first()
 
 

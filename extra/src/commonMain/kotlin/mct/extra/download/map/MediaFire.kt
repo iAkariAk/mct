@@ -29,12 +29,12 @@ class MediaFire(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
+        val urlString = url.toString()
         val host = url.host
         if (host != "mediafire.com" && host != "www.mediafire.com" && !host.startsWith("app.")) {
             return stream(url, sink)
         }
-        if ("/folder/" in text || host.startsWith("app.")) {
+        if ("/folder/" in urlString || host.startsWith("app.")) {
             return downloadFolder(url, sink)
         }
         val [finalUrl, html] = fetchPageWithUrl(url)

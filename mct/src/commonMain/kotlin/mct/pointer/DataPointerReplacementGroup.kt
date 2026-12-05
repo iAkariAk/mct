@@ -22,7 +22,7 @@ fun KList<DataPointerWithValue>.toReplacementGroups(): KList<DataPointerReplacem
             is DataPointer.Map -> Point.Map(pointer.point, kind)
             DataPointer.Terminator -> Point.Terminator
         }
-    }.map { (point, pointers) ->
+    }.map { [point, pointers] ->
         when (point) {
             is Point.List -> {
                 val values = pointers.map { (pointer, replacement) ->

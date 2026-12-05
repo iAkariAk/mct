@@ -15,7 +15,7 @@ object IntRangeSerializer : KSerializer<IntRange> {
         delegated.serialize(encoder, intArrayOf(value.first, value.last))
 
     override fun deserialize(decoder: Decoder): IntRange =
-        delegated.deserialize(decoder).let { (startInclusive, endInclusive) -> IntRange(startInclusive, endInclusive) }
+        delegated.deserialize(decoder).let { [startInclusive, endInclusive] -> IntRange(startInclusive, endInclusive) }
 }
 
 typealias IntRangeSerializable = @Serializable(IntRangeSerializer::class) IntRange

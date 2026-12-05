@@ -40,7 +40,7 @@ class OfficialLangCommands : BaseCommand("official", "Download official lang fil
         override suspend fun App() {
             val lang1 = from.readJson<JsonObject>()
             val lang2 = to.readJson<JsonObject>()
-            val terms = lang2.mapKeys { (key, _) -> lang1[key]?.jsonPrimitive?.content ?: key }.let(::JsonObject)
+            val terms = lang2.mapKeys { [key, _] -> lang1[key]?.jsonPrimitive?.content ?: key }.let(::JsonObject)
             output.writeJson(terms)
 
         }

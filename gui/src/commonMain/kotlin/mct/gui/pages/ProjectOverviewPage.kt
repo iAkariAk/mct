@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package mct.gui.pages
 
 import androidx.compose.animation.*
@@ -298,7 +296,7 @@ private fun ProjectHistoryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${formatElapsed(entry.lastOpenedAt)}" +
+                    formatElapsed(entry.lastOpenedAt) +
                             if (unreachable) " · 目录不存在或缺少 mct.toml" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (unreachable) {

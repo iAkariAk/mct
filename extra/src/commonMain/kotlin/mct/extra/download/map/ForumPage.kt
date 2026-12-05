@@ -38,8 +38,8 @@ class ForumPage(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
-        if ("linkout" in text && "remoteUrl=" in text) {
+        val urlString = url.toString()
+        if ("linkout" in urlString && "remoteUrl=" in urlString) {
             val remote = url.parameters["remoteUrl"] ?: raise(SiteError.Missing(url, "remoteUrl"))
             val destination = try {
                 Url(percentDecode(remote))
@@ -52,7 +52,7 @@ class ForumPage(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
         val failure = live.fold({ it.message }, { null })
         val html = live.getOrNull() ?: run {
             logger.warning { "Forum: live page failed ($failure); trying Wayback Machine" }
-            fetchPage(Url("https://web.archive.org/web/2/$text"))
+            fetchPage(Url("https://web.archive.org/web/2/$urlString"))
         }
         val candidates = extractForumCandidates(html, url)
         logger.debug { "Forum: ${candidates.size} candidate links" }

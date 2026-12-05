@@ -23,7 +23,6 @@ class YouTube(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
         val target = youtubeTarget(url)
             ?: raise(SiteError.Unsupported(url, "video page, not a download url"))
         if (target == url) raise(SiteError.Missing(url, "redirect"))

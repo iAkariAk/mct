@@ -35,7 +35,7 @@ fun String.patch(patches: Iterable<StringIndices>): String {
     var newIndex = 0
     val singleOrNull = patchChunks.singleOrNull()
     if (singleOrNull?.indices == original.indices) return singleOrNull.content
-    for ((indices, str) in patchChunks) {
+    for ([indices, str] in patchChunks) {
         val originalChunkSize = indices.first - originalIndex
         if (originalChunkSize > 0) {
             original.toCharArray(result, newIndex, originalIndex, indices.first)
@@ -103,7 +103,7 @@ fun ByteArray.patch(patches: Iterable<BytesIndices>): ByteArray {
     var newIndex = 0
     val singleOrNull = patchChunks.singleOrNull()
     if (singleOrNull?.indices == original.indices) return singleOrNull.bytes
-    for ((indices, bytes) in patchChunks) {
+    for ([indices, bytes] in patchChunks) {
         val originalChunkSize = indices.first - originalIndex
         if (originalChunkSize > 0) {
             original.copyInto(result, newIndex, originalIndex, indices.first)

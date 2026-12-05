@@ -24,7 +24,6 @@ class Crowdford(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
         val html = fetchPage(url)
         val id = parseCrowdfordId(html)
             ?: raise(SiteError.Missing(url, "map id"))

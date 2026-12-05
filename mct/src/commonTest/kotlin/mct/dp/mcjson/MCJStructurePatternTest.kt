@@ -44,7 +44,7 @@ class MCJStructurePatternTest : FreeSpec({
                 val content = extraction.content.shouldBeInstanceOf<ExtractionContent.Structure>()
                 content.raw shouldContain "Wayfinder"
                 content.contents.size shouldBe 2
-                val (name, lore) = content.contents
+                val [name, lore] = content.contents
                 name.pointer.encodeToString() shouldBe ">#display>#Name"
                 name.content.shouldBeInstanceOf<ExtractionContent.Text>()
                 name.format shouldBe JsonStr

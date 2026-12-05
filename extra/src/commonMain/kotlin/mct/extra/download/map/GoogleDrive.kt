@@ -29,8 +29,8 @@ class GoogleDrive(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config)
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
-        val folder = firstGroup(text, DRIVE_FOLDER_ID)
+        val urlString = url.toString()
+        val folder = firstGroup(urlString, DRIVE_FOLDER_ID)
         if (folder != null) {
             val candidates = resolveFolder(folder, 0)
             ensure(candidates.isNotEmpty()) { SiteError.Missing(url, "download file") }

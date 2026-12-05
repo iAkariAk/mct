@@ -76,7 +76,7 @@ suspend fun Translator.translate(
     val salvagesLock = SynchronizedObject()
     try {
         coroutineScope {
-            extractions.forEach { (kind, extractions) ->
+            extractions.forEach { [kind, extractions] ->
                 execute { append ->
                     val sources = extractions.asSequence()
                         .filter(String::isNotBlank)

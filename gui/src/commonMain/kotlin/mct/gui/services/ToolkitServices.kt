@@ -198,7 +198,7 @@ suspend fun combineOfficialLanguages(
         .let { MCTJson.decodeFromString<JsonObject>(it) }
     val target = env.fs.read(targetLanguage.toPath()) { readUtf8() }
         .let { MCTJson.decodeFromString<JsonObject>(it) }
-    val terms = target.mapKeys { (key, _) -> source[key]?.jsonPrimitive?.content ?: key }.let(::JsonObject)
+    val terms = target.mapKeys { [key, _] -> source[key]?.jsonPrimitive?.content ?: key }.let(::JsonObject)
     writeOutputAtomically(output) { it.writeJson(terms, pretty = GuiSettings.prettyOutput) }
     env.logger.info { "已合并 ${terms.size} 条官方语言条目: $output" }
 }

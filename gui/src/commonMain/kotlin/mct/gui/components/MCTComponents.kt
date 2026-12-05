@@ -65,7 +65,6 @@ fun SectionTitle(text: String, icon: ImageVector? = null) {
 }
 
 /** [mustExist] flags a missing path under the field instead of letting the run fail later. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PathRow(
     label: String,
@@ -154,7 +153,6 @@ fun PanelSection(
 }
 
 /** Equal-width single-select group over `ButtonGroup` `customItem`s: the expressive connected group morphs its shapes, which segmented buttons cannot. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> EnumButtonGroup(
     entries: List<T>,
@@ -215,7 +213,6 @@ private const val MinWeight = 0.001f
 private val CompactActionBarWidth = 700.dp
 
 /** Action group that morphs into one cancel button while an action runs, and becomes a menu when the row cannot hold every label. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> CollapsibleActionButtonGroup(
     entries: List<T>,
@@ -319,7 +316,6 @@ private fun CompactCancelButton(label: String, onCancel: () -> Unit) {
 }
 
 /** The connected group, only used when the labels fit: its weighted children cannot overflow into the menu. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun <T> ConnectedActionButtonGroup(
     entries: List<T>,

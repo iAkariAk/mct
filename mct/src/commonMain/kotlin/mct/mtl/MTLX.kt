@@ -41,7 +41,7 @@ data class MTLX(
         }
         append(SEPARATOR_RAW)
         appendLine()
-        rawMappings.forEach { (raw, new) ->
+        rawMappings.forEach { [raw, new] ->
             appendEscaped(raw.wrappedMTLLiteral())
             append(" ==> ")
             append((new ?: raw).wrappedMTLLiteral())
@@ -54,6 +54,6 @@ private fun parseRaw(raw: String): Pair<String, String>? {
     val trim = raw.trim()
     if (trim.isEmpty() || trim.startsWith('#')) return null
     val mr = RAW_REGEX.matchEntire(raw)
-    val (_, l, r) = mr?.groupValues ?: error("No mapping item")
+    val [_, l, r] = mr?.groupValues ?: error("No mapping item")
     return l.unescapedMTLLiteral() to r.unescapedMTLLiteral()
 }

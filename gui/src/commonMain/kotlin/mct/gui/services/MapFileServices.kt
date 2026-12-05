@@ -14,14 +14,14 @@ import okio.Path.Companion.toPath
 // `mct kit map` on the CLI's own model: [MapFile] and `mct.map` decode, quantize and encode; KiteImage only renders previews.
 context(env: Env)
 suspend fun readMapFile(path: String): MapFile = withContext(ioDispatcher) {
-    with(env) { MapFile.decodeFromFile(path.toPath()) }
+    context(env) { MapFile.decodeFromFile(path.toPath()) }
 }
 
 /** World data the user can lose, so it goes through the same temp-then-move as every replaced file. */
 context(env: Env)
 suspend fun writeMapFile(path: String, mapFile: MapFile) = withContext(ioDispatcher) {
     writeAtomically(env.fs, path.toPath()) { temp ->
-        with(env) { mapFile.encodeToFile(temp) }
+        context(env) { mapFile.encodeToFile(temp) }
     }
 }
 

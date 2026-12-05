@@ -53,7 +53,7 @@ class TermExtractor(
                         {
                             Json.decodeFromString<TermTable>(it)
                         },
-                        validate = { terms -> terms.all { (source, target) -> source.isNotBlank() && target.isNotBlank() } },
+                        validate = { terms -> terms.all { [source, target] -> source.isNotBlank() && target.isNotBlank() } },
                     )
                     add(subterms)
                 } catch (e: Throwable) {

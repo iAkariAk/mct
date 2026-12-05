@@ -21,6 +21,7 @@ import mct.gui.platform.platformPathOf
 import mct.gui.services.resolveProjectPath
 import mct.gui.state.ProjectPatternSlotEditor
 import mct.gui.util.oneDecimal
+import kotlin.math.round
 
 @Composable
 fun HoverHint(
@@ -253,6 +254,14 @@ fun ConfigSliderField(
 ) {
     val current = value.value
     val useDefault = remember { derivedStateOf { value.value == null } }
+    val sliderState = rememberSliderState(
+        value = (current ?: valueRange.start.toDouble()).toFloat().coerceIn(valueRange),
+        steps = steps,
+        trackRange = valueRange,
+    )
+    LaunchedEffect(current) {
+        if (current != null) sliderState.value = current.toFloat().coerceIn(valueRange)
+    }
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             HoverHint(hint, Modifier.weight(1f)) {
@@ -270,10 +279,11 @@ fun ConfigSliderField(
         }
         if (current != null) {
             Slider(
-                value = current.toFloat().coerceIn(valueRange),
-                onValueChange = { onValueChange((kotlin.math.round(it * 10f) / 10f).toDouble()) },
-                valueRange = valueRange,
-                steps = steps,
+                state = sliderState,
+                onValueChange = { value ->
+                    sliderState.value = value
+                    onValueChange((round(value * 10f) / 10f).toDouble())
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

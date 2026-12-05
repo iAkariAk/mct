@@ -57,7 +57,7 @@ fun extractTextFromCommands(
     return if (patterns.commandRegex.isNotEmpty()) {
         val fromRegex = patterns.commandRegex.flatMap { p ->
             p.regex.findAll(commandStr).flatMap { result ->
-                p.groups.mapNotNull { (group, info) ->
+                p.groups.mapNotNull { [group, info] ->
                     result.groups2[group]?.let {
                         ExtractedCommandSlice(
                             it.range,
@@ -258,7 +258,7 @@ internal object CommandExtractorIntrinsic {
         args.asSequence()
             .filter { it.content.isTargetSelector() }
             .mapNotNull { arg ->
-                val (indices, name) = arg.content.getTargetSelectorName() ?: return@mapNotNull null
+                val [indices, name] = arg.content.getTargetSelectorName() ?: return@mapNotNull null
                 val syntax = name.inferSyntaxKind()
                 ExtractedCommandSlice(
                     indices = indices.offset(arg.indices.first),

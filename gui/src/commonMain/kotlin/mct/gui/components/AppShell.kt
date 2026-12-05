@@ -3,7 +3,6 @@ package mct.gui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -33,7 +32,6 @@ internal fun navigationSuiteTypeFor(width: Dp, height: Dp): NavigationSuiteType 
 }
 
 /** A short bar on phone-shaped windows, the library's rail on desktop; seven destinations exceed the spec's five-bar cap, so the bar scrolls. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppShell(
     selectedTab: Tab,

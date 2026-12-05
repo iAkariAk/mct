@@ -383,7 +383,7 @@ class ManyTextComponent(
     constructor(compounds: List<TextComponent<*>>) : this(IRList(compounds.map { it.toIR() }))
     constructor(vararg compounds: TextComponent<*>) : this(compounds.asList())
 
-    var components: List<TextComponent<*>> = raw.map { TextComponent.fromIR(it) }
+    var components: List<TextComponent<*>> = raw.map { fromIR(it) }
 
     override fun toIR(): IRList = IRList(components.map { it.toIR() })
 }

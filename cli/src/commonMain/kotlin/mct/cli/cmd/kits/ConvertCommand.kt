@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalSerializationApi::class, InternalAPI::class)
+@file:OptIn(ExperimentalSerializationApi::class)
 
 package mct.cli.cmd.kits
 

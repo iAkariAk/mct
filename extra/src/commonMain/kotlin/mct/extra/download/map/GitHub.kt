@@ -26,11 +26,11 @@ class GitHub(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
-        if ("/releases/download/" in text) {
+        val urlString = url.toString()
+        if ("/releases/download/" in urlString) {
             return stream(url, sink)
         }
-        val base = firstGroup(text, GITHUB_BASE)?.let(::Url)
+        val base = firstGroup(urlString, GITHUB_BASE)?.let(::Url)
             ?: raise(SiteError.Missing(url, "repository"))
         val html = fetchPage(Url("$base/releases/latest"))
         val repo = base.encodedPath.removePrefix("/")

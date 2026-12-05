@@ -100,11 +100,11 @@ suspend fun downloadOfficialLang(
         val assetIndex = client.get(assetIndexUrl).body<JsonObject>()
         val assets = assetIndex["objects"]!!.jsonObject
         assets.asSequence()
-            .mapNotNull { (fileName, asset) ->
+            .mapNotNull { [fileName, asset] ->
                 fileName.removePrefixOrNull("minecraft/lang/")?.let { langFileName ->
                     langFileName.toString() to asset.jsonObject
                 }
-            }.forEach { (fileName, asset) ->
+            }.forEach { [fileName, asset] ->
                 val assetSha1 = asset.jsonObject["hash"]!!.jsonPrimitive.content
                 val assetUrl = "https://resources.download.minecraft.net/${assetSha1.take(2)}/$assetSha1"
                 launch(dispatcher) {

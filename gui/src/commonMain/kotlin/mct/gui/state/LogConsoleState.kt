@@ -11,6 +11,7 @@ import mct.gui.model.LogEntry
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val BATCH_WINDOW_MILLIS = 40L
 private const val MAX_ENTRIES = 5_000
@@ -36,6 +37,7 @@ data class LogHit(
 )
 
 /** Bounded, thread-safe log queue; [collect] coalesces bursts, drops entries a [clear] superseded, and maintains [visible] and [searchHits] incrementally. */
+@Suppress("ControlFlowWithEmptyBody")
 class LogConsoleState {
     /** Every entry received, including those hidden by [levelFilter]. */
     val lines = mutableStateListOf(LogEntry(null, "就绪。"))
@@ -143,7 +145,7 @@ class LogConsoleState {
         val batch = ArrayList<QueuedLog>(MAX_BATCH_SIZE)
         while (currentCoroutineContext().isActive) {
             batch += queue.receive()
-            delay(BATCH_WINDOW_MILLIS)
+            delay(BATCH_WINDOW_MILLIS.milliseconds)
             while (batch.size < MAX_BATCH_SIZE) {
                 batch += queue.tryReceive().getOrNull() ?: break
             }

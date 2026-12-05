@@ -311,7 +311,7 @@ class DownloaderTest : FreeSpec({
         shouldNotRaise {
             context(Logger.None) {
                 val buffer = Buffer()
-                val attempts = listOf<DownloadAttempt>(
+                val attempts = listOf(
                     object : DownloadAttempt {
                         override val url = Url("https://example.com/first.zip")
 

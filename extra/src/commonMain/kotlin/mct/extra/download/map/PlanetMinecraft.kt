@@ -25,7 +25,6 @@ class PlanetMinecraft(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(con
 
     context(_: Raise<MapDownloaderError>, logger: Logger)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
-        val text = url.toString()
         val html = fetchPage(url)
         val thirdParty = parsePlanetMinecraft(html)
         logger.debug { "PlanetMinecraft: third-party=$thirdParty" }

@@ -56,7 +56,7 @@ actual class Regex2 actual constructor(
      * trailing `$` would not do: under `MULTILINE` it also matches before a line terminator, so a
      * shorter alternative would win where the JVM would have backtracked further.
      */
-    private val anchoredPattern = "^(?:" + compiledPattern + ")(?![\\s\\S])"
+    private val anchoredPattern = "^(?:$compiledPattern)(?![\\s\\S])"
 
     private val namedGroupIndices = namedGroupIndices(compiledPattern)
 
@@ -287,7 +287,7 @@ private fun String.withUnixLines(): String = buildString {
 }
 
 private fun String.jsRegexEscape(): String = buildString {
-    for (c in this) {
+    for (c in this@jsRegexEscape) {
         if (c in "\\^$\\.+*?()[]{}|") append('\\').append(c) else append(c)
     }
 }
@@ -435,7 +435,7 @@ private fun groups2From(match: RegExpExecArray, namedGroupIndices: Map<String, I
 private fun matchLength(match: RegExpExecArray): Int =
     js("match.length")
 
-private fun matchValue(match: RegExpExecArray, index: Int): String? =
+private fun matchValue(match: RegExpExecArray, index: Int): String =
     js("match[index] ?? null")
 
 private fun matchRange(match: RegExpExecArray, index: Int): IntRange {
