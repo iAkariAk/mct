@@ -358,7 +358,7 @@ private fun reportNothingToBackfill(env: Env, mode: String, total: Int) {
     } else {
         env.logger.error {
             "替换文件里没有 $mode 分组（共 $total 个分组，属于其它模式）；" +
-                "请把回填模式改成与提取时一致的模式"
+                    "请把回填模式改成与提取时一致的模式"
         }
     }
 }

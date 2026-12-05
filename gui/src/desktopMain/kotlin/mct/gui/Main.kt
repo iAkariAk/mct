@@ -92,10 +92,10 @@ fun main() {
                         onToggleConsole = { vm.consoleVisible = !vm.consoleVisible },
                         consoleVisible = vm.consoleVisible,
                         rainbowAccent = GuiSettings.isRainbowTheme,
-        onOpenProjectPage = { uriHandler.openUri("https://github.com/iAkariAk/mct") },
-        totalTokenConsume = { vm.translation.totalTokenConsume },
-        lastTokenConsume = { vm.translation.lastTokenConsume },
-    )
+                        onOpenProjectPage = { uriHandler.openUri("https://github.com/iAkariAk/mct") },
+                        totalTokenConsume = { vm.translation.totalTokenConsume },
+                        lastTokenConsume = { vm.translation.lastTokenConsume },
+                    )
                     Box(Modifier.weight(1f)) {
                         App(vm)
                     }

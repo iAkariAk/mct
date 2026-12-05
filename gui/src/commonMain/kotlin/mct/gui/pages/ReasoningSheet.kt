@@ -153,9 +153,9 @@ fun ReasoningSheet(
                     androidx.compose.animation.AnimatedVisibility(
                         visible = !followLatest && entries.isNotEmpty(),
                         enter = fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
-                            scaleIn(animationSpec = motionScheme.defaultSpatialSpec()),
+                                scaleIn(animationSpec = motionScheme.defaultSpatialSpec()),
                         exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                            scaleOut(animationSpec = motionScheme.fastSpatialSpec()),
+                                scaleOut(animationSpec = motionScheme.fastSpatialSpec()),
                     ) {
                         FilledTonalButton(
                             onClick = { followLatest = true },

@@ -35,7 +35,8 @@ data class MapFile(
         context(_: FSHolder)
         fun decodeFromFile(path: Path) = fs.read(path, ::decodeFromSource)
         fun decodeFromFile(fs: FileSystem, path: Path) = fs.read(path, ::decodeFromSource)
-        fun decodeFromSource(source: BufferedSource): MapFile = NbtGzip.decodeFromSource<NbtRootWrapper<MapFile>>(source).value
+        fun decodeFromSource(source: BufferedSource): MapFile =
+            NbtGzip.decodeFromSource<NbtRootWrapper<MapFile>>(source).value
     }
 
     context(_: FSHolder)

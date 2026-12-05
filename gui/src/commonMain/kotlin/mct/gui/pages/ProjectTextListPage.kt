@@ -195,7 +195,10 @@ private fun TextListHeaderTitle(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         file.title,
                         style = MaterialTheme.typography.titleLarge,
@@ -244,7 +247,11 @@ private fun TextListHeaderTitle(
                         onClick = { controller.refreshData(preserveEdits = false) },
                         enabled = table.isDirty && !table.isSaving && !controller.isCommandRunning,
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "放弃修改", modifier = Modifier.size(20.dp))
+                        Icon(
+                            Icons.AutoMirrored.Outlined.Undo,
+                            contentDescription = "放弃修改",
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
                 Button(
@@ -521,6 +528,6 @@ private fun filterEntries(entries: List<ProjectTextEntry>, query: String): List<
     if (needle.isEmpty()) return entries
     return entries.filter { entry ->
         entry.source.contains(needle, ignoreCase = true) ||
-            entry.target?.contains(needle, ignoreCase = true) == true
+                entry.target?.contains(needle, ignoreCase = true) == true
     }
 }

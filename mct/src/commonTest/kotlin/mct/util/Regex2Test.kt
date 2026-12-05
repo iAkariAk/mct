@@ -16,7 +16,7 @@ class Regex2Test : FreeSpec({
 
     "findAll advances through zero-length matches away from the start and at the end" {
         Regex2("(?=a)|$").findAll("ba").map { it.range }.toList() shouldBe
-            listOf(1..0, 2..1)
+                listOf(1..0, 2..1)
     }
 
     "unmatched capture groups preserve their indexes" {

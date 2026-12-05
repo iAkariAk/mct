@@ -105,57 +105,57 @@ fun LogConsole(
             enter = expandVertically(animationSpec = motionScheme.fastSpatialSpec()),
             exit = shrinkVertically(animationSpec = motionScheme.fastSpatialSpec()),
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                Icons.Outlined.Terminal,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                "运行日志",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { logs.openSearch() }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = "查找日志 (Ctrl+F)",
-                    modifier = Modifier.size(18.dp),
-                    tint = if (logs.searchVisible) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icons.Outlined.Terminal,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-            IconButton(onClick = onShowReasoning) {
-                Icon(
-                    Icons.Outlined.Psychology,
-                    contentDescription = "推理过程",
-                    modifier = Modifier.size(18.dp),
+                Text(
+                    "运行日志",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-            Box {
-                IconButton(onClick = { showLogSettings = true }) {
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { logs.openSearch() }) {
                     Icon(
-                        Icons.Outlined.Settings,
-                        contentDescription = "日志过滤",
+                        Icons.Outlined.Search,
+                        contentDescription = "查找日志 (Ctrl+F)",
                         modifier = Modifier.size(18.dp),
-                        tint = if (logs.levelFilter.size < 4) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (logs.searchVisible) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                LogFilterMenu(
-                    expanded = showLogSettings,
-                    onDismissRequest = { showLogSettings = false },
-                    logLevelFilter = logs.levelFilter,
-                    onFilterChange = { logs.levelFilter = it },
-                )
+                IconButton(onClick = onShowReasoning) {
+                    Icon(
+                        Icons.Outlined.Psychology,
+                        contentDescription = "推理过程",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Box {
+                    IconButton(onClick = { showLogSettings = true }) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "日志过滤",
+                            modifier = Modifier.size(18.dp),
+                            tint = if (logs.levelFilter.size < 4) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    LogFilterMenu(
+                        expanded = showLogSettings,
+                        onDismissRequest = { showLogSettings = false },
+                        logLevelFilter = logs.levelFilter,
+                        onFilterChange = { logs.levelFilter = it },
+                    )
+                }
             }
-        }
         }
         Spacer(Modifier.height(4.dp))
         Surface(
@@ -215,9 +215,9 @@ fun LogConsole(
                         visible = visibleLogLines.isNotEmpty() && !followLatest,
                         modifier = Modifier.align(Alignment.End),
                         enter = fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
-                            scaleIn(animationSpec = motionScheme.defaultSpatialSpec()),
+                                scaleIn(animationSpec = motionScheme.defaultSpatialSpec()),
                         exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                            scaleOut(animationSpec = motionScheme.fastSpatialSpec()),
+                                scaleOut(animationSpec = motionScheme.fastSpatialSpec()),
                     ) {
                         TextButton(
                             onClick = {
@@ -292,9 +292,9 @@ private fun ConsoleFindBar(
         visible = logs.searchVisible,
         modifier = modifier,
         enter = fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-            scaleIn(animationSpec = motionScheme.fastSpatialSpec(), initialScale = 0.96f),
+                scaleIn(animationSpec = motionScheme.fastSpatialSpec(), initialScale = 0.96f),
         exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-            scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.96f),
+                scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.96f),
     ) {
         // Inside animated content so the field is attached; every Ctrl+F re-runs this via the bumped counter.
         LaunchedEffect(logs.searchFocusRequest) { focusRequester.requestFocus() }

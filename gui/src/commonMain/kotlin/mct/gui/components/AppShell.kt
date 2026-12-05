@@ -49,7 +49,7 @@ internal fun AppShell(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val suiteType = navigationSuiteTypeFor(maxWidth, maxHeight)
         val isBar = suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
-            suiteType == NavigationSuiteType.ShortNavigationBarMedium
+                suiteType == NavigationSuiteType.ShortNavigationBarMedium
 
         val barHeight = if (isBar) SuiteBarHeight else 0.dp
         val paneSpace = (maxHeight - barHeight).coerceAtLeast(0.dp)

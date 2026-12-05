@@ -30,6 +30,7 @@ fun DraggableSplitPane(
     bottom: @Composable () -> Unit,
 ) {
     val ratio = remember { mutableFloatStateOf(initialRatio.coerceIn(minRatio, maxRatio)) }
+
     /** Whether the user has moved the handle; the shape-derived ratio must not override a drag. */
     var dragged by remember { mutableStateOf(false) }
     val availableHeight = remember { mutableIntStateOf(1) }

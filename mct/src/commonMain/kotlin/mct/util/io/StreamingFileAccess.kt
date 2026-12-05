@@ -126,7 +126,12 @@ private class ZipFileWalkStream(private val zip: Path, private val fs: FileSyste
             .mapNotNull { file ->
                 zos.putNextEntry(ZipEntry(file.path.toString()))
                 if (predicate(file)) {
-                    StreamingFileWriting(file, { source } to {}, { sink } to { s -> s.flush(); zos.closeEntry() }, ::copy) { throwable ->
+                    StreamingFileWriting(
+                        file,
+                        { source } to {},
+                        { sink } to { s -> s.flush(); zos.closeEntry() },
+                        ::copy
+                    ) { throwable ->
                         zos.close()
                         zis.close()
                         fs.atomicMove(tmpZip, zip)

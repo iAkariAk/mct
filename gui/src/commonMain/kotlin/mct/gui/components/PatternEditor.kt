@@ -93,9 +93,9 @@ fun MCTPatternEditor(
             visible = expanded,
             // A whole rule list expands here; slow specs keep it from snapping.
             enter = fadeIn(animationSpec = motionScheme.slowEffectsSpec()) +
-                expandVertically(animationSpec = motionScheme.slowSpatialSpec()),
+                    expandVertically(animationSpec = motionScheme.slowSpatialSpec()),
             exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                shrinkVertically(animationSpec = motionScheme.fastSpatialSpec()),
+                    shrinkVertically(animationSpec = motionScheme.fastSpatialSpec()),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 slots.forEach { slot ->

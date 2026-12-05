@@ -146,10 +146,12 @@ private fun ToolboxOperation.isReady(state: ToolboxState): Boolean = when (this)
     // The data version is optional; a typed one has to be a number.
     ToolboxOperation.UnflattenPool -> state.poolInput.isNotBlank() && state.mappingInput.isNotBlank() &&
             state.poolOutput.isNotBlank() && state.hasValidDataVersion
+
     ToolboxOperation.GenerateMtlx -> state.poolInput.isNotBlank() && state.poolOutput.isNotBlank()
     ToolboxOperation.TranslateMtlx -> state.mtlxInput.isNotBlank() && state.poolInput.isNotBlank() && state.poolOutput.isNotBlank()
     ToolboxOperation.ReplaceAll -> state.poolInput.isNotBlank() && state.poolOutput.isNotBlank() &&
             state.hasValidDataVersion
+
     ToolboxOperation.ExportSchema -> state.poolOutput.isNotBlank()
     ToolboxOperation.CommandTest -> state.commandInput.isNotBlank()
     ToolboxOperation.DownloadOfficialLanguage -> state.officialMinecraftVersion.isNotBlank() &&
@@ -531,7 +533,8 @@ private fun ReplaceAllFields(state: ToolboxState, update: Update) {
 private fun ConvertFields(state: ToolboxState, update: Update) {
     val convert = state.convert
     val inputPicker = filePicker { path -> update { it.copy(convert = it.convert.copy(input = path)) } }
-    val workingDirPicker = directoryPicker { path -> update { it.copy(convert = it.convert.copy(currentDirectory = path)) } }
+    val workingDirPicker =
+        directoryPicker { path -> update { it.copy(convert = it.convert.copy(currentDirectory = path)) } }
     val outputDirPicker = directoryPicker { path ->
         update { it.copy(convert = it.convert.copy(output = path)) }
     }
@@ -669,7 +672,7 @@ private fun MapFileFields(
 
     Text(
         "预览由地图数据（colors）渲染：复写图像后显示的是量化后的颜色，" +
-            "而不是所选图片本身。",
+                "而不是所选图片本身。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

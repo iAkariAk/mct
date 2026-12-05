@@ -59,7 +59,7 @@ internal fun NavigationArea(
     content: @Composable () -> Unit,
 ) {
     val isBar = suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
-        suiteType == NavigationSuiteType.ShortNavigationBarMedium
+            suiteType == NavigationSuiteType.ShortNavigationBarMedium
 
     NavigationSuiteScaffoldLayout(
         navigationSuiteType = suiteType,

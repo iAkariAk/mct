@@ -60,9 +60,9 @@ fun FrameWindowScope.WindowTitleBar(
                         targetState = isMax,
                         transitionSpec = {
                             val enter = fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-                                scaleIn(animationSpec = motionScheme.fastSpatialSpec(), initialScale = 0.85f)
+                                    scaleIn(animationSpec = motionScheme.fastSpatialSpec(), initialScale = 0.85f)
                             val exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                                scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.85f)
+                                    scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.85f)
                             enter togetherWith exit
                         },
                         label = "max-btn"

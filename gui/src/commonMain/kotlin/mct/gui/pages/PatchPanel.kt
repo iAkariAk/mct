@@ -100,7 +100,7 @@ fun PatchPanel(
             // No SizeTransform: animating the size re-measures both sections every frame, and the create section holds the full rule editor.
             transitionSpec = {
                 fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) togetherWith
-                    fadeOut(animationSpec = motionScheme.fastEffectsSpec())
+                        fadeOut(animationSpec = motionScheme.fastEffectsSpec())
             },
             label = "patch-section",
         ) { section ->
@@ -153,24 +153,24 @@ private fun PatchCreateSection(
         SectionTitle("输入 / 输出", Icons.Outlined.FolderOpen)
 
         PathRow(
-                    label = "Minecraft 存档目录",
-                    placeholder = "选择包含 level.dat 的文件夹...",
-                    value = state.input,
-                    onValueChange = { onStateChange(state.copy(input = it)) },
+            label = "Minecraft 存档目录",
+            placeholder = "选择包含 level.dat 的文件夹...",
+            value = state.input,
+            onValueChange = { onStateChange(state.copy(input = it)) },
             onBrowse = onBrowseInput,
         )
         PathRow(
-                    label = "翻译映射 JSON",
-                    placeholder = "选择 mappings.json...",
-                    value = state.mapping,
-                    onValueChange = { onStateChange(state.copy(mapping = it)) },
+            label = "翻译映射 JSON",
+            placeholder = "选择 mappings.json...",
+            value = state.mapping,
+            onValueChange = { onStateChange(state.copy(mapping = it)) },
             onBrowse = onBrowseMapping,
         )
         PathRow(
-                    label = "补丁输出文件",
-                    placeholder = "选择保存位置...",
-                    value = state.output,
-                    onValueChange = { onStateChange(state.copy(output = it)) },
+            label = "补丁输出文件",
+            placeholder = "选择保存位置...",
+            value = state.output,
+            onValueChange = { onStateChange(state.copy(output = it)) },
             mustExist = false,
             onBrowse = onBrowseOutput,
         )
@@ -247,17 +247,17 @@ private fun PatchApplySection(
         SectionTitle("输入", Icons.Outlined.FolderOpen)
 
         PathRow(
-                    label = "Minecraft 存档目录",
-                    placeholder = "选择包含 level.dat 的文件夹...",
-                    value = state.input,
-                    onValueChange = { onStateChange(state.copy(input = it)) },
+            label = "Minecraft 存档目录",
+            placeholder = "选择包含 level.dat 的文件夹...",
+            value = state.input,
+            onValueChange = { onStateChange(state.copy(input = it)) },
             onBrowse = onBrowseInput,
         )
         PathRow(
-                    label = "补丁文件",
-                    placeholder = "选择 .json 或 .mctp 补丁...",
-                    value = state.patch,
-                    onValueChange = { onStateChange(state.copy(patch = it)) },
+            label = "补丁文件",
+            placeholder = "选择 .json 或 .mctp 补丁...",
+            value = state.patch,
+            onValueChange = { onStateChange(state.copy(patch = it)) },
             onBrowse = onBrowsePatch,
         )
 

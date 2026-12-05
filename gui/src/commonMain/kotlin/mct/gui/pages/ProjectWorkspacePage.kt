@@ -97,7 +97,11 @@ private fun WorkspaceHeader(controller: ProjectController, project: ProjectHisto
             }
             HoverHint("在资源管理器中打开 $PROJECT_FILE") {
                 IconButton(onClick = { controller.revealProjectFile(PROJECT_FILE) }) {
-                    Icon(Icons.Outlined.Description, contentDescription = "打开 $PROJECT_FILE", modifier = Modifier.size(20.dp))
+                    Icon(
+                        Icons.Outlined.Description,
+                        contentDescription = "打开 $PROJECT_FILE",
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }

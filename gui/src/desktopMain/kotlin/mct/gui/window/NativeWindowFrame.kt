@@ -22,7 +22,7 @@ private const val WS_SYSMENU = 0x00080000L
 
 val isNativeWindowFrameSupported: Boolean =
     System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true) &&
-        System.getProperty("sun.arch.data.model") == "64"
+            System.getProperty("sun.arch.data.model") == "64"
 
 /**
  * Compose-multiplatform#3388: AWT's `undecorated` is a `WS_POPUP` window Windows never animates; restoring the

@@ -110,7 +110,11 @@ internal val ToolboxGroups: List<FunctionGroupSpec<ToolboxOperation>> = listOf(
         tools = listOf(
             tool(ToolboxOperation.PointerTest, "验证内置或自定义指针过滤规则。", Icons.Outlined.GpsFixed),
             tool(ToolboxOperation.CommandTest, "用样例输入验证命令提取模式。", Icons.Outlined.Terminal),
-            tool(ToolboxOperation.PatternInspect, "查看内置规则与自定义文件合并后的结果。", Icons.AutoMirrored.Outlined.Rule),
+            tool(
+                ToolboxOperation.PatternInspect,
+                "查看内置规则与自定义文件合并后的结果。",
+                Icons.AutoMirrored.Outlined.Rule
+            ),
             tool(ToolboxOperation.ExportSchema, "导出规则配置使用的 JSON Schema。", Icons.Outlined.Schema),
             tool(ToolboxOperation.ExportSnbt, "把 Region NBT 导出为可读 SNBT。", Icons.Outlined.DataObject),
         ),
@@ -132,7 +136,11 @@ internal val ToolboxGroups: List<FunctionGroupSpec<ToolboxOperation>> = listOf(
         accent = FunctionAccent.Secondary,
         tools = listOf(
             tool(ToolboxOperation.DownloadOfficialLanguage, "获取指定版本的官方语言资源。", Icons.Outlined.Download),
-            tool(ToolboxOperation.CombineOfficialLanguage, "由源语言和目标语言生成术语表。", Icons.AutoMirrored.Outlined.CompareArrows),
+            tool(
+                ToolboxOperation.CombineOfficialLanguage,
+                "由源语言和目标语言生成术语表。",
+                Icons.AutoMirrored.Outlined.CompareArrows
+            ),
         ),
     ),
 )

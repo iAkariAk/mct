@@ -193,7 +193,8 @@ class TemplateGeneratorTest : FreeSpec({
 
         "directly nested single extras should survive generated template replacement" {
             // language="JSON"
-            val input = """{"text":"Outer","extra":{"text":"Inner","extra":["Even",{"text":"More","extra":{"text":"More","extra":{"text":"More","extra":{"text":"More","extra":"Deep"}}}}]}}"""
+            val input =
+                """{"text":"Outer","extra":{"text":"Inner","extra":["Even",{"text":"More","extra":{"text":"More","extra":{"text":"More","extra":{"text":"More","extra":"Deep"}}}}]}}"""
             val template = setOf(input).generateMTLXTemplate()
 
             setOf(input).translateByMTLX(template)[input] shouldBe

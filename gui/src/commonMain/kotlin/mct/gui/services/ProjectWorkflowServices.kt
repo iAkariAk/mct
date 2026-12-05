@@ -146,7 +146,7 @@ suspend fun writeProjectConfig(projectDirectory: String, config: ProjectConfig) 
     runCatching { MCTToml.decodeFromString<ProjectConfig>(text) }.onFailure { cause ->
         throw IllegalArgumentException(
             "$PROJECT_FILE 的取值无法被 CLI 读回（${cause.message}），已取消保存；" +
-                "请检查是否含有反斜杠转义序列（如 \\u、\\U）",
+                    "请检查是否含有反斜杠转义序列（如 \\u、\\U）",
             cause,
         )
     }

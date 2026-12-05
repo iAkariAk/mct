@@ -71,7 +71,10 @@ private fun ConfigSectionHeader(controller: ProjectController, editor: ProjectCo
                 }
             }
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         "项目配置",
                         style = MaterialTheme.typography.titleLarge,
@@ -101,7 +104,11 @@ private fun ConfigSectionHeader(controller: ProjectController, editor: ProjectCo
                     onClick = { controller.refreshData(preserveEdits = false) },
                     enabled = editor.isDirty && !editor.isSaving && !controller.isCommandRunning,
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "放弃修改", modifier = Modifier.size(20.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.Undo,
+                        contentDescription = "放弃修改",
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
             HoverHint("在资源管理器中打开 $PROJECT_FILE") {

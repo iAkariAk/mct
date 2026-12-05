@@ -94,6 +94,7 @@ internal fun extractForumCandidates(html: String, baseUrl: Url): List<Pair<Strin
 
                 value.startsWith("/") -> runCatching { absoluteUrl(baseUrl, value) }.getOrNull()
                     ?: continue
+
                 else -> try {
                     Url(value)
                 } catch (_: Exception) {

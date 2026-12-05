@@ -56,5 +56,5 @@ private fun candidateEnds(message: String, firstEnd: Int): Sequence<Int> = seque
 
 private fun looksLikePath(token: String): Boolean =
     token.any { it == '/' || it == '\\' } ||
-        DrivePrefix.containsMatchIn(token) ||
-        FileExtension.containsMatchIn(token)
+            DrivePrefix.containsMatchIn(token) ||
+            FileExtension.containsMatchIn(token)

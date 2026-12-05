@@ -253,7 +253,8 @@ class SnbtParser(private val snbt: String, private val lexer: SnbtLexer, private
 
 private fun inferTypeFromRaw(raw: String): SnbtType? {
     val shouldBeFloat = raw.firstOrNull { it !in "+-" } == '.'
-    val signOrNull = raw.lastOrNull()?.takeIf(Char::isLetter)?.lowercaseChar()?.takeUnless { it == 'f' && raw.startsWith("0x") }
+    val signOrNull =
+        raw.lastOrNull()?.takeIf(Char::isLetter)?.lowercaseChar()?.takeUnless { it == 'f' && raw.startsWith("0x") }
     val type = signOrNull?.let { sign -> SnbtType.fromSign(sign) ?: parseError("Illegal suffix $signOrNull") }
     if (shouldBeFloat && type?.isFloat() == false) parseError("Expected float/double, got $type from '$raw'")
     return type

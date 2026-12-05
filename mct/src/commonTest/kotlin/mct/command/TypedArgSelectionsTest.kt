@@ -60,7 +60,8 @@ class TypedArgSelectionsTest : FreeSpec({
     }
 
     "negative predicate should be skipped" {
-        val command = "execute if items entity @p weapon.mainhand diamond_sword[!minecraft:damage,minecraft:item_name='Hello']"
+        val command =
+            "execute if items entity @p weapon.mainhand diamond_sword[!minecraft:damage,minecraft:item_name='Hello']"
         val itemStackStart = command.indexOf("diamond_sword")
         val itemStack = command.substring(itemStackStart)
         val slice = selectItemStack(itemStack, itemStackStart).singlePortion()
@@ -69,7 +70,7 @@ class TypedArgSelectionsTest : FreeSpec({
         ) shouldBe "execute if items entity @p weapon.mainhand diamond_sword[!minecraft:damage,minecraft:item_name='你好']"
 
         shouldNotThrowAny {
-            selectItemStack("diamond_sword[!minecraft:damage]",0)
+            selectItemStack("diamond_sword[!minecraft:damage]", 0)
         }
     }
 

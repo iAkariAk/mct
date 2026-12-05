@@ -23,7 +23,7 @@ data class MTLLiteral(override val indices: IntRange?, val content: String) : MT
 data class MTLList(override val indices: IntRange?, val exprs: List<MTLExpression>) : MTLExpression {
     override fun renderAppendTo(builder: IndentStringBuilder): Unit = builder.run {
         withBlock("[", "]") {
-            exprs.forEachIndexed { index, expression  ->
+            exprs.forEachIndexed { index, expression ->
                 expression.renderAppendTo(this)
                 if (index != exprs.lastIndex) appendLine()
             }
@@ -73,7 +73,9 @@ fun MTLMappings.find(text: TextComponent<*>): MTLMapping? = find { mapping ->
 
 fun TextComponent<*>.matches(expr: MTLExpression): Boolean = when (this) {
     is SingleTextComponent -> (expr is MTLLiteral && this is TextComponent.Plain && this.extra == null && this.text == expr.content)
-            || (expr is MTLPair && expr.left is MTLLiteral && this is TextComponent.Plain && expr.left.content == this.text && (this.extra?.matches(expr.right) == true))
+            || (expr is MTLPair && expr.left is MTLLiteral && this is TextComponent.Plain && expr.left.content == this.text && (this.extra?.matches(
+        expr.right
+    ) == true))
 
     is ManyTextComponent -> expr is MTLList && components.size == expr.exprs.size && components.zip(expr.exprs)
         .all { (actual, expected) -> actual.matches(expected) }

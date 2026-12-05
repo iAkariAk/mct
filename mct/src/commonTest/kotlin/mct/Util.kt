@@ -35,7 +35,8 @@ private class LockedFileSystem(private val delegate: FileSystem) : FileSystem() 
         file: Path,
         mustCreate: Boolean,
         mustExist: Boolean,
-    ): LockedFileHandle = synchronized(mark) { LockedFileHandle(mark, delegate.openReadWrite(file, mustCreate, mustExist)) }
+    ): LockedFileHandle =
+        synchronized(mark) { LockedFileHandle(mark, delegate.openReadWrite(file, mustCreate, mustExist)) }
 
     override fun source(file: Path): Source = synchronized(mark) { delegate.source(file) }
 

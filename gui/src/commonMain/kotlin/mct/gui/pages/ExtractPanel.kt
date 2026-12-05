@@ -47,10 +47,10 @@ fun ExtractPanel(
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelSection("输入 / 输出", Icons.Outlined.FolderOpen) {
             PathRow(
-                    label = "Minecraft 存档目录",
-                    placeholder = "选择包含 level.dat 的文件夹...",
-                    value = state.input,
-                    onValueChange = { onStateChange(currentState.copy(input = it)) }) {
+                label = "Minecraft 存档目录",
+                placeholder = "选择包含 level.dat 的文件夹...",
+                value = state.input,
+                onValueChange = { onStateChange(currentState.copy(input = it)) }) {
                 dirPicker.launch()
             }
             PathRow(
@@ -91,7 +91,7 @@ fun ExtractPanel(
             onClick = onRun,
             // Cext extraction reads the rule file before anything else, so without one the run would only report the missing file and write nothing.
             enabled = state.input.isNotBlank() && state.output.isNotBlank() &&
-                (state.mode != RunMode.Cext || state.patterns[MCTPatternSlot.Cext].path.isNotBlank()),
+                    (state.mode != RunMode.Cext || state.patterns[MCTPatternSlot.Cext].path.isNotBlank()),
         )
     }
 }

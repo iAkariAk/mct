@@ -75,7 +75,7 @@ fun TranslatePanel(
             when (state.engine) {
                 // The term table is an AI-side artifact: the API engine neither reads nor writes it, so demanding that path there only blocks a run that would have succeeded.
                 TranslationEngine.Ai -> state.model.isNotBlank() && state.apiToken.isNotBlank() &&
-                    state.termOutput.isNotBlank()
+                        state.termOutput.isNotBlank()
 
                 TranslationEngine.Api -> api.url.isNotBlank() && api.targetLanguage.isNotBlank()
             }
@@ -84,10 +84,10 @@ fun TranslatePanel(
         SectionTitle("输入 / 输出", Icons.Outlined.FolderOpen)
 
         PathRow(
-                    label = "提取结果 JSON（来自步骤①）",
-                    placeholder = "选择 extractions.json...",
-                    value = state.input,
-                    onValueChange = { onStateChange(currentState.copy(input = it)) }) {
+            label = "提取结果 JSON（来自步骤①）",
+            placeholder = "选择 extractions.json...",
+            value = state.input,
+            onValueChange = { onStateChange(currentState.copy(input = it)) }) {
             inputPicker.launch()
         }
         PathRow(
@@ -99,19 +99,19 @@ fun TranslatePanel(
             onBrowse = { mappingSaver.launch(suggestedName = "mappings", defaultExtension = "json") },
         )
         PathRow(
-                    label = "输出替换文件 JSON",
-                    placeholder = "选择保存位置...",
-                    value = state.output,
-                    onValueChange = { onStateChange(currentState.copy(output = it)) },
+            label = "输出替换文件 JSON",
+            placeholder = "选择保存位置...",
+            value = state.output,
+            onValueChange = { onStateChange(currentState.copy(output = it)) },
             mustExist = false,
         ) {
             outputSaver.launch(suggestedName = "replacements", defaultExtension = "json")
         }
         PathRow(
-                    label = "输出术语表 JSON",
-                    placeholder = "选择保存位置...",
-                    value = state.termOutput,
-                    onValueChange = { onStateChange(currentState.copy(termOutput = it)) },
+            label = "输出术语表 JSON",
+            placeholder = "选择保存位置...",
+            value = state.termOutput,
+            onValueChange = { onStateChange(currentState.copy(termOutput = it)) },
             mustExist = false,
         ) {
             termSaver.launch(suggestedName = "terms", defaultExtension = "json")
@@ -273,10 +273,10 @@ fun TranslatePanel(
         SectionTitle("可选设置", Icons.Outlined.MoreHoriz)
 
         PathRow(
-                    label = "已有术语表 JSON（可选）",
-                    placeholder = "留空则从头翻译...",
-                    value = state.existingTermPath,
-                    onValueChange = { onStateChange(currentState.copy(existingTermPath = it)) }) {
+            label = "已有术语表 JSON（可选）",
+            placeholder = "留空则从头翻译...",
+            value = state.existingTermPath,
+            onValueChange = { onStateChange(currentState.copy(existingTermPath = it)) }) {
             termPicker.launch()
         }
         PathRow(

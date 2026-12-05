@@ -413,9 +413,9 @@ private fun <T> ConnectedActionButtonGroup(
                             targetState = isRunning,
                             transitionSpec = {
                                 val enter = fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
-                                    scaleIn(animationSpec = motionScheme.defaultSpatialSpec(), initialScale = 0.9f)
+                                        scaleIn(animationSpec = motionScheme.defaultSpatialSpec(), initialScale = 0.9f)
                                 val exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                                    scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.9f)
+                                        scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.9f)
                                 enter togetherWith exit
                             },
                             contentAlignment = Alignment.Center,
@@ -556,9 +556,9 @@ fun ActionButton(
             targetState = visualState,
             transitionSpec = {
                 val enter = fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
-                    scaleIn(animationSpec = motionScheme.defaultSpatialSpec(), initialScale = 0.92f)
+                        scaleIn(animationSpec = motionScheme.defaultSpatialSpec(), initialScale = 0.92f)
                 val exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                    scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.92f)
+                        scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.92f)
                 enter togetherWith exit
             },
             contentAlignment = Alignment.Center,

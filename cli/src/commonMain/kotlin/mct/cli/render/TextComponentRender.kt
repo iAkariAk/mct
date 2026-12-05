@@ -112,4 +112,5 @@ object TextComponentRender : Render<TextComponent<*>> {
     }
 }
 
-internal fun TextComponent<*>.renderOn(terminal: Terminal, newline: Boolean = true) = TextComponentRender.render(this, terminal)
+internal fun TextComponent<*>.renderOn(terminal: Terminal, newline: Boolean = true) =
+    TextComponentRender.render(this, terminal)

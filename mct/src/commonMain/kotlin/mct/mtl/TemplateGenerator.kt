@@ -63,9 +63,11 @@ fun TranslationMapping.generateMTLXTemplate(): MTLX {
                 }
             } ?: (key to value)
         }
-        .onEach { (key, value) -> require((key is MTLExpression && value is MTLExpression) || (key !is MTLExpression && value !is MTLExpression)) {
-            "Unaligned key and value ($key : $value)"
-        } }
+        .onEach { (key, value) ->
+            require((key is MTLExpression && value is MTLExpression) || (key !is MTLExpression && value !is MTLExpression)) {
+                "Unaligned key and value ($key : $value)"
+            }
+        }
         .partition { (key, _) -> key is MTLExpression } as Pair<List<Pair<MTLExpression, MTLExpression>>, List<Pair<String, String?>>>
 
     val mtls = _mtls.map { (key, value) -> MTLMapping(null, key, value) }

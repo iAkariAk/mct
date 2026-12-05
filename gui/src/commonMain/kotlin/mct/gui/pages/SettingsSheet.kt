@@ -320,7 +320,11 @@ fun SettingsSheet(
                             if (imageThemeState.isProcessing) {
                                 LoadingIndicator(modifier = Modifier.size(18.dp))
                             } else {
-                                Icon(Icons.Outlined.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Outlined.Wallpaper,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(6.dp))
                                 Text("从壁纸获取")
                             }

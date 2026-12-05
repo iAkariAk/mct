@@ -86,7 +86,7 @@ fun ProjectOverviewPage(
                             targetState = fabExpanded,
                             transitionSpec = {
                                 (fadeIn() + scaleIn(initialScale = 0.7f)) togetherWith
-                                    (fadeOut() + scaleOut(targetScale = 0.7f))
+                                        (fadeOut() + scaleOut(targetScale = 0.7f))
                             },
                             label = "fab-icon",
                         ) { expanded ->
@@ -130,45 +130,45 @@ private fun ProjectHero(projectCount: Int, modifier: Modifier = Modifier) {
     ) {
         // A narrow card cannot hold icon, copy and count chip side by side, so the chip drops below.
         BoxWithConstraints(Modifier.padding(20.dp)) {
-        val stacked = maxWidth < 420.dp
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(52.dp),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primary,
+            val stacked = maxWidth < 420.dp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.Workspaces,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
+                Surface(
+                    modifier = Modifier.size(52.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.primary,
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Workspaces,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
                 }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "项目工作流",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Text(
-                    "打开历史项目，或用右下角的 + 新建 / 导入项目。项目命令仍由 CLI 执行。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                if (stacked) {
-                    Spacer(Modifier.height(4.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "项目工作流",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        "打开历史项目，或用右下角的 + 新建 / 导入项目。项目命令仍由 CLI 执行。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    if (stacked) {
+                        Spacer(Modifier.height(4.dp))
+                        ProjectCountChip(projectCount)
+                    }
+                }
+                if (!stacked) {
                     ProjectCountChip(projectCount)
                 }
             }
-            if (!stacked) {
-                ProjectCountChip(projectCount)
-            }
-        }
         }
     }
 }
@@ -299,7 +299,7 @@ private fun ProjectHistoryCard(
                 )
                 Text(
                     "${formatElapsed(entry.lastOpenedAt)}" +
-                        if (unreachable) " · 目录不存在或缺少 mct.toml" else "",
+                            if (unreachable) " · 目录不存在或缺少 mct.toml" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (unreachable) {
                         MaterialTheme.colorScheme.error

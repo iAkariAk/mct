@@ -103,7 +103,7 @@ private fun selectItemStackPropertyList(
                 skipWhitespace()
                 val valueStartIndex = lexer.index
                 val value = try {
-                parser.parse()
+                    parser.parse()
                 } catch (e: ParseException) {
                     raise(IndexSelectError.Parse(str, e))
                 }

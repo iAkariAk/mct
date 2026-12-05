@@ -131,8 +131,8 @@ actual class Regex2 actual constructor(
         val m = singleNonGlobalRegex.withLastIndex(0).exec(str) ?: return str
         val matched = matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices)
         return str.substring(0, m.index) +
-            expandReplacement(replacement, matched) +
-            str.substring(m.index + (matchValue(m, 0)?.length ?: 0))
+                expandReplacement(replacement, matched) +
+                str.substring(m.index + (matchValue(m, 0)?.length ?: 0))
     }
 
     actual fun split(input: CharSequence, limit: Int): List<String> {

@@ -202,15 +202,16 @@ private fun PatternsConfig.toPaths(slot: ProjectPatternSlot): ProjectPatternPath
     ProjectPatternSlot.Cext -> ProjectPatternPaths(cext, hasBuiltin = false)
 }
 
-private fun PatternsConfig.withPaths(slot: ProjectPatternSlot, paths: ProjectPatternPaths): PatternsConfig = when (slot) {
-    ProjectPatternSlot.Nbt -> copy(nbt = paths.toPatternWithBuiltin())
-    ProjectPatternSlot.McJson -> copy(mcjson = paths.toPatternWithBuiltin())
-    ProjectPatternSlot.Command -> copy(command = paths.toPatternWithBuiltin())
-    ProjectPatternSlot.CommandData -> copy(commandData = paths.toPatternWithBuiltin())
-    ProjectPatternSlot.CommandComponent -> copy(commandComponent = paths.toPatternWithBuiltin())
-    ProjectPatternSlot.CommandRegex -> copy(commandRegex = paths.paths.toSet())
-    ProjectPatternSlot.Cext -> copy(cext = paths.paths)
-}
+private fun PatternsConfig.withPaths(slot: ProjectPatternSlot, paths: ProjectPatternPaths): PatternsConfig =
+    when (slot) {
+        ProjectPatternSlot.Nbt -> copy(nbt = paths.toPatternWithBuiltin())
+        ProjectPatternSlot.McJson -> copy(mcjson = paths.toPatternWithBuiltin())
+        ProjectPatternSlot.Command -> copy(command = paths.toPatternWithBuiltin())
+        ProjectPatternSlot.CommandData -> copy(commandData = paths.toPatternWithBuiltin())
+        ProjectPatternSlot.CommandComponent -> copy(commandComponent = paths.toPatternWithBuiltin())
+        ProjectPatternSlot.CommandRegex -> copy(commandRegex = paths.paths.toSet())
+        ProjectPatternSlot.Cext -> copy(cext = paths.paths)
+    }
 
 private fun PatternWithBuiltin<Set<String>>.toPaths() = ProjectPatternPaths(patterns.toList(), hasBuiltin)
 

@@ -6,6 +6,7 @@ class MTLEOFException(msg: String, position: IntRange) : MTLParseException(msg, 
 
 internal fun parseError(message: String, position: IntRange): Nothing =
     throw MTLParseException("$message at $position", position)
+
 internal fun aheadEOF(position: IntRange): Nothing =
     throw MTLEOFException("Unexpected EOF ahead at $position", position)
 

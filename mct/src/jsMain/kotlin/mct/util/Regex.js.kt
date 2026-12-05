@@ -68,7 +68,12 @@ actual class Regex2 actual constructor(
         regExp.lastIndex = 0
         val m = regExp.exec(str) ?: return null
         val whole = m[0] ?: return null
-        return if (m.index == 0 && whole.length == str.length) matchResultFrom(m, regExp, str, namedGroupIndices) else null
+        return if (m.index == 0 && whole.length == str.length) matchResultFrom(
+            m,
+            regExp,
+            str,
+            namedGroupIndices
+        ) else null
     }
 
     actual fun matchAt(input: CharSequence, index: Int): MatchResult2? {
@@ -238,6 +243,7 @@ private fun groups2From(match: dynamic, namedGroupIndices: Map<String, Int>): Ma
         override fun get(index: Int): MatchGroup2? = items.getOrNull(index)
         override fun get(name: String): MatchGroup2? = namedGroupIndices[name]?.let(::get)
             ?: throw IllegalArgumentException("No group with name <$name>")
+
         override fun iterator(): Iterator<MatchGroup2?> = items.iterator()
     }
 }

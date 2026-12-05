@@ -33,9 +33,9 @@ fun <K> FunctionArea(
             targetState = selected,
             transitionSpec = {
                 val enter = fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
-                    scaleIn(animationSpec = motionScheme.defaultSpatialSpec(), initialScale = 0.94f)
+                        scaleIn(animationSpec = motionScheme.defaultSpatialSpec(), initialScale = 0.94f)
                 val exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                    scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.98f)
+                        scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.98f)
                 enter togetherWith exit
             },
             modifier = Modifier.fillMaxSize(),
@@ -79,7 +79,11 @@ fun FunctionPageHeader(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = backLabel)
             }
         }
-        Surface(modifier = Modifier.size(40.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Surface(
+            modifier = Modifier.size(40.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.secondaryContainer
+        ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
