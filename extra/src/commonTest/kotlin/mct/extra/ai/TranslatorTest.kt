@@ -1,3 +1,5 @@
+package mct.extra.ai
+
 import arrow.atomic.AtomicInt
 import arrow.core.raise.context.Raise
 import com.aallam.openai.client.OpenAI
@@ -14,8 +16,6 @@ import kotlinx.coroutines.withTimeout
 import mct.Env
 import mct.Logger
 import mct.Notifier
-import mct.extra.ai.ChatCompletionCall
-import mct.extra.ai.ChatCompletionCallError
 import mct.extra.ai.translator.*
 import mct.model.patch.*
 import mct.serializer.MCTJson
@@ -48,7 +48,7 @@ class TranslatorTest : FreeSpec({
         "translate test".config(enabled = enabledRealLLMResponseTest) {
             shouldNotRaise {
                 val translator = translator()
-                val result = translator.translate(FormatKind.PlainStr, Constants.TEXT1.lines())
+                val result = translator.translate(PlainStr, Constants.TEXT1.lines())
                 println("terms: ${translator.terms}")
                 println("translated: $result")
             }
@@ -84,17 +84,17 @@ class TranslatorTest : FreeSpec({
                 """{"no": "a TextComponent"}""",
             )
             context(Env()) {
-                val (_, result1) = raws1.strips(FormatKind.JsonStr)
+                val (_, result1) = raws1.strips(JsonStr)
 
                 val failures1 = result1.filterIsInstance<ComponentStrip.CannotStrip>()
 
                 if (failures1.isNotEmpty()) {
                     fail("Strip failed for: ${failures1.joinToString { it.original }}")
                 }
-                val (result2, _) = raws2.strips(FormatKind.JsonStr)
+                val (result2, _) = raws2.strips(JsonStr)
                 result2.size shouldBe 2
 
-                val (_, result3) = raw3.strips(FormatKind.JsonStr)
+                val (_, result3) = raw3.strips(JsonStr)
                 result3.filterIsInstance<ComponentStrip.NoComponent>().shouldNotBeEmpty()
             }
         }
@@ -111,7 +111,7 @@ class TranslatorTest : FreeSpec({
         "should destrip with correct format" {
             val source = "{\"color\":\"green\",\"text\":\"[Enabled]\"}"
             val strip = source.strip(source.inferFormatKind())
-            val result = strip.destrip("[已启用]") as TranslationResult.Translated
+            val result = strip.destrip("[已启用]") as Translated
             result.content shouldBe "{\"color\":\"green\",\"text\":\"[已启用]\"}"
         }
 
@@ -136,7 +136,7 @@ class TranslatorTest : FreeSpec({
                 )
 
                 shouldNotRaise {
-                    val result = translator.translate(FormatKind.JsonStr, listOf("Hello world", "This is a test"))
+                    val result = translator.translate(JsonStr, listOf("Hello world", "This is a test"))
                     result shouldBe listOf(
                         TranslationResult.Translated("你好世界"),
                         TranslationResult.Translated("这是测试")
@@ -162,7 +162,7 @@ class TranslatorTest : FreeSpec({
                 )
 
                 shouldNotRaise {
-                    val result = translator.translate(FormatKind.JsonStr, listOf("Kaguya is beautiful"))
+                    val result = translator.translate(JsonStr, listOf("Kaguya is beautiful"))
                     result shouldBe listOf(TranslationResult.Translated("辉夜姬很漂亮"))
                     translator.terms shouldBe existingTerms
                 }
@@ -187,7 +187,7 @@ class TranslatorTest : FreeSpec({
                 )
 
                 shouldNotRaise {
-                    val result = translator.translate(FormatKind.JsonStr, listOf("Iroha is walking"))
+                    val result = translator.translate(JsonStr, listOf("Iroha is walking"))
                     result shouldBe listOf(TranslationResult.Translated("彩叶在散步"))
                     translator.terms shouldBe mapOf("Iroha" to "彩叶")
                 }
@@ -211,7 +211,7 @@ class TranslatorTest : FreeSpec({
 
                 shouldNotRaise {
                     val jsonInput = """{"text":"Hello","color":"red"}"""
-                    val result = translator.translate(FormatKind.JsonStr, listOf(jsonInput))
+                    val result = translator.translate(JsonStr, listOf(jsonInput))
                     result[0] shouldBe TranslationResult.Translated("""{"text":"你好","color":"red"}""")
                 }
             }
@@ -245,7 +245,7 @@ class TranslatorTest : FreeSpec({
 
                 shouldNotRaise {
 
-                    val result = translator.translate(FormatKind.JsonStr, sources)
+                    val result = translator.translate(JsonStr, sources)
                     result.size shouldBe sources.size
                     callChunkSizes.sum() shouldBe sources.size
                     // Verify chunking occurred (multiple calls) or at least one call
@@ -297,7 +297,7 @@ class TranslatorTest : FreeSpec({
                             call = testChatCompletionCall(testEnv),
                             requestTranslation = { expectedSize, message, format, _ ->
                                 when (format) {
-                                    FormatKind.PlainStr -> when {
+                                    PlainStr -> when {
                                         "plain-completed" in message ->
                                             emptyMap<String, String>() to List(expectedSize) { "translated-completed" }
 
@@ -305,7 +305,7 @@ class TranslatorTest : FreeSpec({
                                         else -> error("Unexpected plain-text request: $message")
                                     }
 
-                                    FormatKind.JsonStr -> {
+                                    JsonStr -> {
                                         plainChunkCommitted.await()
                                         throw ExpectedTranslationFailure()
                                     }

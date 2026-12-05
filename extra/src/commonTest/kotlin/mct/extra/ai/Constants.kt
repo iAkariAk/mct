@@ -1,3 +1,5 @@
+package mct.extra.ai
+
 object Constants {
     const val TEXT1 =
         """「なにって……なんで？」
