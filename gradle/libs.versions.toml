@@ -11,6 +11,7 @@ clikt = "5.2.1"
 collections-immutable = "0.5.2"
 compose = "1.13.0"
 coroutines = "1.11.0"
+cryptography = "0.6.0"
 desugar-jdk-libs = "2.1.5"
 filekit = "0.17.1"
 graalvm-native = "1.1.20"
@@ -28,8 +29,8 @@ kotest = "6.2.7"
 kotlin = "2.5.0"
 kotlinx-io = "0.9.3"
 kotlinx-schema-generator-json = "0.6.0"
-ksp = "2.3.15"
 ksoup = "0.2.6"
+ksp = "2.3.15"
 ktoml = "0.7.1"
 ktor = "3.6.2"
 material-icons-extended = "1.7.3"
@@ -66,6 +67,8 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose" }
+cryptography-core = { module = "dev.whyoleg.cryptography:cryptography-core", version.ref = "cryptography" }
+cryptography-provider-optimal = { module = "dev.whyoleg.cryptography:cryptography-provider-optimal", version.ref = "cryptography" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
 goncalossilva-resources = { module = "com.goncalossilva:resources", version.ref = "resources" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrains-annotations" }

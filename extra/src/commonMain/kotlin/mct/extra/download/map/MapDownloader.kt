@@ -6,10 +6,12 @@ import arrow.core.raise.context.raise
 import io.ktor.client.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.plugins.cookies.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import mct.Logger
 import mct.MCTError
 import mct.util.unreachable
 import okio.Sink
@@ -28,12 +30,13 @@ sealed class MapDownloader<C : MapDownloaderConfig>(
 ) : AutoCloseable {
     companion {
         internal val globalHttpClient = HttpClient(::configClient)
-        internal val globalDownloadClient = HttpClient {}
 
         internal fun configClient(config: HttpClientConfig<*>) = config.apply {
             install(ContentNegotiation) {
                 json()
             }
+
+            install(HttpCookies)
 
             install(HttpTimeout) {
                 connectTimeoutMillis = 30_000
@@ -41,12 +44,17 @@ sealed class MapDownloader<C : MapDownloaderConfig>(
                 socketTimeoutMillis = 30_000
             }
         }
+
+        internal const val UA =
+            """Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"""
     }
 
     abstract val domains: List<String>
 
-    context(_: arrow.core.raise.Raise<MapDownloaderError>)
-    abstract suspend fun download(url: Url, sink: Sink)
+    override fun close() {}
+
+    context(_: Raise<MapDownloaderError>, logger: Logger)
+    abstract suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink)
 }
 
 
@@ -76,21 +84,39 @@ private object DEAD_WEBSITE : MapDownloaderFactory<_DEAD_CONFIG> {
     override fun validateDownloadable(url: Url) = false
     override fun withConfig(config: _DEAD_CONFIG): MapDownloader<_DEAD_CONFIG> = unreachable
 
-    val DOMAINS = listOf(
-        "ctmrepository.com", "www.ctmrepository.com"
-    )
+    val DOMAINS = emptyList<String>()
 
     override val domains = DOMAINS
 }
 
 
-private val factories = buildMap<String, MapDownloaderFactory<*>> {
+private val factories = buildMap {
     fun List<String>.associate(factory: MapDownloaderFactory<*>) {
         associateWithTo(this@buildMap) { factory }
     }
 
-    CTMMaps.DOMAINS.associate(CTMMaps.Factory)
-    DEAD_WEBSITE.DOMAINS.associate(DEAD_WEBSITE)
+    listOf(
+        CtmMaps.Factory,
+        MediaFire.Factory,
+        GoogleDrive.Factory,
+        Dropbox.Factory,
+        Mega.Factory,
+        CtmRepository.Factory,
+        DirectFile.Factory,
+        ShortLink.Factory,
+        MinecraftMaps.Factory,
+        Crowdford.Factory,
+        PlanetMinecraft.Factory,
+        CurseForge.Factory,
+        GetUploader.Factory,
+        GitHub.Factory,
+        Lanzou.Factory,
+        ItchIo.Factory,
+        ForumPage.Factory,
+        YouTube.Factory,
+        ClosedSite.Factory
+    ).forEach { it.domains.associate(it) }
+    DEAD_WEBSITE.domains.associate(DEAD_WEBSITE)
 }
 
 
@@ -111,7 +137,9 @@ sealed interface CreateMapDownloaderError : MapDownloaderError {
 context(_: Raise<CreateMapDownloaderError>)
 companion fun MapDownloader.create(url: Url, configs: MapDownloaderConfigSet = emptyMap()): MapDownloader<*>? {
     val domain = url.host
-    val factory = factories[domain] ?: return null
+    val factory = factories[domain]
+        ?: factories.entries.firstOrNull { domain.endsWith(".${it.key}") }?.value
+        ?: return null
     ensure(factory !is DEAD_WEBSITE) {
         CreateMapDownloaderError.DeadWebsite(domain)
     }

@@ -25,6 +25,7 @@ java -jar cli/build/libs/cli-0.0-SNAPSHOT-all.jar --version
 
 ```text
 project init <名称> --from <地图目录> [-D <父目录>] [--translation-engine=(ai|api)]
+project download      按 map_info.source 下载地图并解压为 src/
 project update        抽取文本，更新缓存与 missing.json
 project check         重新计算并无条件覆写 missing.json
 project preprocessing (可选) 解析 preprocessing/ 生成 cache/preprocessing.json

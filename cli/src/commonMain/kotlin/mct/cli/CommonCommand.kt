@@ -67,9 +67,11 @@ abstract class BaseCommand(
             App()
         }.getOrElse {
             terminal.println(TextColors.red(it.message))
+            throw CliExit(1)
         }
     } catch (e: Panic) {
         terminal.println(TextColors.red(e.message ?: ""))
+        throw CliExit(1)
     }
 
     context(_: Raise<MCTError>)

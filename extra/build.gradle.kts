@@ -57,6 +57,8 @@ kotlin {
             api(libs.ktor.client.contentNegotiation)
             api(libs.ktor.serialization.kotlinx.json)
             api(libs.bundles.ksoup)
+            implementation(libs.cryptography.core)
+            implementation(libs.cryptography.provider.optimal)
             implementation(libs.slf4j.nop)
             implementation(project(":mct"))
         }

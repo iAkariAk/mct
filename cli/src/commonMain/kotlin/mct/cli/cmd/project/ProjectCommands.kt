@@ -57,7 +57,9 @@ import okio.use
 
 private const val PREPROCESSING = "preprocessing.json"
 private const val DOWNLOADER = "downloader.json"
-private const val SRC_ZIP_CAHCE = "src.zip"
+private const val SRC_ZIP_CACHE = "src.zip"
+private const val SRC_ZIP_TMP = "src.zip.tmp"
+private const val SRC_TMP = "src.tmp"
 private const val POOL_CACHE = "all_texts.json"
 private const val REGION_EXTRACTION_CACHE = "region_extractions.json"
 private const val DATAPACK_EXTRACTION_CACHE = "datapack_extractions.json"
@@ -160,7 +162,7 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
     val regionExtractionFile by lazy { cache(REGION_EXTRACTION_CACHE) }
     val datapackExtractionFile by lazy { cache(DATAPACK_EXTRACTION_CACHE) }
     val cextExtractionFile by lazy { cache(CEXT_EXTRACTION_CACHE) }
-    val srcZipFile by lazy { cache(SRC_ZIP_CAHCE) }
+    val srcZipFile by lazy { cache(SRC_ZIP_CACHE) }
     val termsFile by lazy { projectDir / projectConfig.terms }
     val mappingFile by lazy { projectDir / projectConfig.mappings }
     val mtlxFile by lazy { projectConfig.mtlx?.let { projectDir / it } }
@@ -186,14 +188,12 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
 
     fun ensureCache() = fs.createDirectories(projectDir / "cache")
 
-    context(_: Raise<MCTError>)
     fun ensureMapProvided() {
         enforce(fs.exists(srcDir)) {
             "The source map doesn't exist. Please provide it in `src/` from ${projectConfig.mapInfo.source}"
         }
     }
 
-    context(_: Raise<MCTError>)
     fun ensureExtracted() {
         ensureMapProvided()
         enforce(
@@ -325,34 +325,50 @@ private class Download : ProjectCommand("download", "Download the map from `sour
         val url = enforceNotNull(projectConfig.mapInfo.source) {
             "`source` don't exist!"
         }.let(::Url)
+        enforceNot(fs.exists(srcDir)) {
+            "Source directory $srcDir already exists; delete it before downloading."
+        }
         val configs = downloaderConfig ?: run {
             printlnYellow("File `$DOWNLOADER` don't exist; use default empty config.")
             emptyMap()
         }
+        val tmpZip = cache(SRC_ZIP_TMP)
+        val tmpSrc = projectDir / SRC_TMP
+        fs.delete(tmpZip, mustExist = false)
+        fs.deleteRecursively(tmpSrc, mustExist = false)
 
-        MapDownloader.create(url, configs).use { downloader ->
-            enforceNotNull(downloader) {
-                "Unsupported source: $url. Please download it manually."
+        try {
+            MapDownloader.create(url, configs).use { downloader ->
+                enforceNotNull(downloader) {
+                    "Unsupported source: $url. Please download it manually."
+                }
+
+                logger.info { "Downloading $url" }
+                context(logger) {
+                    fs.sink(tmpZip).use { sink ->
+                        downloader.download(configs, url, sink)
+                    }
+                }
             }
 
-            fs.sink(srcZipFile).use { sink ->
-                downloader.download(url, sink)
+            fs.delete(srcZipFile, mustExist = false)
+            fs.atomicMove(tmpZip, srcZipFile)
+            printlnGreen("Downloaded. Save at $srcZipFile.")
+
+            logger.info { "Extracting $srcZipFile" }
+            fs.openZip(srcZipFile).use { zfs ->
+                val worldDir = locateWorldDir(zfs)
+                enforceNotNull(worldDir) {
+                    "Cannot locate the world dir from $srcZipFile"
+                }
+
+                crossFSCopyRecursively(zfs, worldDir, fs, tmpSrc)
             }
-        }
-
-        printlnGreen("Downloaded. Save at $srcZipFile.")
-
-        enforceNot(fs.exists(srcDir)) {
-            "Cannot decompress $srcZipFile automatically because $srcDir exists already."
-        }
-
-        fs.openZip(srcZipFile).use { zfs ->
-            val worldDir = locateWorldDir(zfs)
-            enforceNotNull(worldDir) {
-                "Cannot locate the world dir from $srcZipFile"
-            }
-
-            crossFSCopyRecursively(zfs, worldDir, fs, srcDir)
+            fs.atomicMove(tmpSrc, srcDir)
+        } catch (t: Throwable) {
+            val _ = runCatching { fs.delete(tmpZip, mustExist = false) }
+            val _ = runCatching { fs.deleteRecursively(tmpSrc, mustExist = false) }
+            throw t
         }
 
         printlnGreen("Done.")
@@ -631,7 +647,7 @@ private class Build : ProjectCommand("build", "Build translated world") {
             printlnBlue("Preprocessing file don't exist; skip to preprocessing world.")
         } else {
             val preprocessing = preprocessingFile.readJson<PatchPreprocessing>()
-            val (ordered, unordered) = buildWorkspace.applyPreprocessing(preprocessing)
+            val [ordered, unordered] = buildWorkspace.applyPreprocessing(preprocessing)
             val failures = merge(ordered, unordered)
                 .flowOn(Dispatchers.IO)
                 .toList()
@@ -657,6 +673,9 @@ private class Build : ProjectCommand("build", "Build translated world") {
                         buildWorkspace.backfillRegion(regionReplacements)
                         printlnGreen("Region backfill complete.")
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            ensureActive()
+                        }
                         printlnRed("Region backfill failed: ${e.stackTraceToString()}")
                         hasBackfillErrors = true
                     }
@@ -673,6 +692,9 @@ private class Build : ProjectCommand("build", "Build translated world") {
                         buildWorkspace.backfillDatapack(datapackReplacements)
                         printlnGreen("Datapack backfill complete.")
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            ensureActive()
+                        }
                         printlnRed("Datapack backfill failed: ${e.stackTraceToString()}")
                         hasBackfillErrors = true
                     }
@@ -689,6 +711,9 @@ private class Build : ProjectCommand("build", "Build translated world") {
                         buildWorkspace.backfillCext(cextReplacements)
                         printlnGreen("Cext backfill complete.")
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            ensureActive()
+                        }
                         printlnRed("Cext backfill failed: ${e.stackTraceToString()}")
                         hasBackfillErrors = true
                     }
