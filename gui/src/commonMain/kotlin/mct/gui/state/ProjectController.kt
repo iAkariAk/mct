@@ -362,6 +362,7 @@ class ProjectController(
                 }
                 with(env) {
                     when (action) {
+                        ProjectAction.Download -> downloadProject(directory)
                         ProjectAction.Update -> updateProject(directory)
                         ProjectAction.Check -> checkProject(directory)
                         ProjectAction.Term -> extractProjectTerms(directory)
@@ -386,6 +387,17 @@ class ProjectController(
         val config = editor ?: return null
         val extracted = cachedExtractions(directory).isNotEmpty()
         return when {
+            // `project download` fetches `map_info.source` and must create `src/` itself.
+            action == ProjectAction.Download -> when {
+                config.mapInfo.value.source.isNullOrBlank() ->
+                    "未设置地图来源：请在项目配置的地图信息中填写 source"
+
+                pathExists(joinPath(directory, "src")) ->
+                    "项目里已经有 src/：CLI 要求下载前不存在 src/，请先备份并移除该目录"
+
+                else -> null
+            }
+
             // `project preprocessing` reads `src/` and nothing else, so it needs no extraction cache.
             action == ProjectAction.Preprocessing ->
                 if (isRegularFile(joinPath(joinPath(directory, "src"), "level.dat"))) {
@@ -394,7 +406,7 @@ class ProjectController(
                     "项目里没有 src/level.dat：请重新用源存档初始化项目"
                 }
 
-            action != ProjectAction.Update && !extracted ->
+            action != ProjectAction.Update && action != ProjectAction.Download && !extracted ->
                 "还没有提取结果：请先运行「更新」"
 
             action == ProjectAction.Build || action == ProjectAction.Patch ->

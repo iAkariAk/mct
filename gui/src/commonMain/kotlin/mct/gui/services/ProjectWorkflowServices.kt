@@ -63,6 +63,10 @@ suspend fun initialiseProject(
 }
 
 context(env: Env)
+suspend fun downloadProject(projectDirectory: String) =
+    runProjectCommand(projectDirectory, "download")
+
+context(env: Env)
 suspend fun updateProject(projectDirectory: String) =
     runProjectCommand(projectDirectory, "update")
 

@@ -222,6 +222,7 @@ private fun ProjectActionBar(controller: ProjectController, isRunning: Boolean) 
 
 private val ProjectAction.icon: ImageVector
     get() = when (this) {
+        ProjectAction.Download -> Icons.Outlined.Download
         ProjectAction.Update -> Icons.Outlined.Update
         ProjectAction.Check -> Icons.AutoMirrored.Outlined.FactCheck
         ProjectAction.Term -> Icons.Outlined.Bookmark

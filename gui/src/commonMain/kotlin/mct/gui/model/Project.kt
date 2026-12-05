@@ -65,6 +65,7 @@ enum class ProjectSection(val textFile: ProjectTextFile? = null) {
 }
 
 enum class ProjectAction(val label: String, val cancelLabel: String) {
+    Download("下载地图", "取消下载"),
     Update("更新", "取消更新"),
     Check("缺失检查", "取消检查"),
     Term("术语", "取消术语提取"),

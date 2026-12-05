@@ -251,7 +251,8 @@ private fun ProjectPatternsGroup(editor: ProjectConfigEditor, projectDirectory: 
 private fun ProjectMapInfoGroup(editor: ProjectConfigEditor) {
     ConfigGroup("地图信息 map_info", Icons.Outlined.Map) {
         Text(
-            "map_info — 提供地图信息，帮助 LLM 更好地理解上下文",
+            "map_info — 提供地图信息，帮助 LLM 更好地理解上下文。填写 source 后可在底部操作栏执行「下载地图」："
+                    + "下载要求项目里还没有 src/，完成后自动解压到 src/。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

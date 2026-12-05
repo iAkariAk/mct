@@ -382,7 +382,7 @@ private class Download : ProjectCommand("download", "Download the map from `sour
 
         return files.asSequence()
             .filter { fs.metadata(it).isDirectory }
-            .map { locateWorldDir(fs, it) }
+            .mapNotNull { locateWorldDir(fs, it) }
             .firstOrNull()
     }
 }

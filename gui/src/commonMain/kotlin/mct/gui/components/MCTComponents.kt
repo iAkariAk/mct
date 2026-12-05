@@ -8,10 +8,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -214,7 +211,10 @@ fun <T> EnumButtonGroup(
 /** Smallest weight a collapsing entry keeps, so [androidx.compose.foundation.layout.RowScope.weight] stays valid. */
 private const val MinWeight = 0.001f
 
-/** Action group that morphs into one cancel button while an action runs; weights animate so the connected geometry survives. */
+/** Below this width eight labelled actions no longer fit; the group turns into one menu instead of clipping every label. */
+private val CompactActionBarWidth = 700.dp
+
+/** Action group that morphs into one cancel button while an action runs, and becomes a menu when the row cannot hold every label. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> CollapsibleActionButtonGroup(
@@ -227,6 +227,109 @@ fun <T> CollapsibleActionButtonGroup(
     onAction: (T) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        when {
+            running != null && maxWidth < CompactActionBarWidth -> CompactCancelButton(
+                label = cancelLabel(running),
+                onCancel = onCancel,
+            )
+
+            running == null && maxWidth < CompactActionBarWidth -> CompactActionMenu(
+                entries = entries,
+                label = label,
+                icon = icon,
+                enabled = enabled,
+                onAction = onAction,
+            )
+
+            else -> ConnectedActionButtonGroup(
+                entries = entries,
+                label = label,
+                icon = icon,
+                cancelLabel = cancelLabel,
+                enabled = enabled,
+                running = running,
+                onAction = onAction,
+                onCancel = onCancel,
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> CompactActionMenu(
+    entries: List<T>,
+    label: (T) -> String,
+    icon: (T) -> ImageVector,
+    enabled: Boolean,
+    onAction: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    // Another operation can start outside the menu, which would leave a disabled trigger over live items.
+    LaunchedEffect(enabled) {
+        if (!enabled) expanded = false
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Button(
+            onClick = { expanded = true },
+            enabled = enabled,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("项目操作", maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(label(entry)) },
+                    leadingIcon = { Icon(icon(entry), contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        onAction(entry)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactCancelButton(label: String, onCancel: () -> Unit) {
+    Button(
+        onClick = onCancel,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The connected group, only used when the labels fit: its weighted children cannot overflow into the menu. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun <T> ConnectedActionButtonGroup(
+    entries: List<T>,
+    label: (T) -> String,
+    icon: (T) -> ImageVector,
+    cancelLabel: (T) -> String,
+    enabled: Boolean,
+    running: T?,
+    onAction: (T) -> Unit,
+    onCancel: () -> Unit,
 ) {
     val motionScheme = MaterialTheme.motionScheme
     // One progress for the whole group keeps every entry in step.
@@ -244,7 +347,7 @@ fun <T> CollapsibleActionButtonGroup(
 
     ButtonGroup(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         val scope = this
@@ -291,6 +394,7 @@ fun <T> CollapsibleActionButtonGroup(
                         },
                         enabled = isRunning || running == null && enabled,
                         shapes = shapes,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         colors = if (isRunning) {
                             ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
