@@ -15,14 +15,20 @@ private class ZeroByteSafeSink(private val delegate: Sink) : Sink by delegate {
     }
 }
 
-context(_: FSHolder)
-suspend fun HttpClient.downloadAndSha1(url: String, target: Path): String = prepareRequest(url).execute { response ->
-    fs.sink(target).use { sink ->
-        val hashingSink = HashingSink.sha1(sink)
-        response.bodyAsChannel().readTo(ZeroByteSafeSink(hashingSink).asKotlinxIoRawSink())
-        hashingSink.hash.hex()
-    }
+suspend fun HttpClient.download(url: String, sink: Sink) = prepareGet(url).execute { response ->
+    response.bodyAsChannel().readTo(sink.asKotlinxIoRawSink())
 }
+
+suspend fun HttpClient.downloadAndSha1(url: String, sink: Sink): String = prepareGet(url).execute { response ->
+    val hashingSink = HashingSink.sha1(sink)
+    response.bodyAsChannel().readTo(ZeroByteSafeSink(hashingSink).asKotlinxIoRawSink())
+    hashingSink.hash.hex()
+}
+
+
+context(_: FSHolder)
+suspend fun HttpClient.downloadAndSha1(url: String, target: Path): String =
+    fs.sink(target).use { downloadAndSha1(url, it) }
 
 context(_: FSHolder)
 suspend fun HttpClient.downloadAndValidate(url: String, target: Path, sha1: String) {

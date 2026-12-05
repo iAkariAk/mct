@@ -56,6 +56,7 @@ kotlin {
             api(libs.ktor.client.logging)
             api(libs.ktor.client.contentNegotiation)
             api(libs.ktor.serialization.kotlinx.json)
+            api(libs.bundles.ksoup)
             implementation(libs.slf4j.nop)
             implementation(project(":mct"))
         }

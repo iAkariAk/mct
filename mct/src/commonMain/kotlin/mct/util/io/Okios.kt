@@ -1,8 +1,6 @@
 package mct.util.io
 
-import okio.BufferedSource
-import okio.FileSystem
-import okio.Path
+import okio.*
 import okio.Path.Companion.DIRECTORY_SEPARATOR
 import okio.Path.Companion.toPath
 
@@ -10,11 +8,13 @@ internal const val BUFFER_SIZE = 0x20000 // 128KiB
 
 @Suppress("ObjectPropertyName")
 private val _ROOT = "/".toPath()
+
 @Suppress("ObjectPropertyName")
 private val _CURRENT_PATH = ".".toPath()
 
 @Suppress("UnusedReceiverParameter")
 companion val Path.ROOT: Path get() = _ROOT
+
 @Suppress("UnusedReceiverParameter")
 companion val Path.CURRENT_PATH: Path get() = _CURRENT_PATH
 
@@ -65,5 +65,23 @@ fun Path.copyToRecursively(target: Path) {
         }
     } else {
         fs.copy(this, target)
+    }
+}
+
+fun crossFSCopyRecursively(
+    sourceFS: FileSystem,
+    source: Path,
+    targetFS: FileSystem,
+    target: Path
+) {
+    if (sourceFS.metadata(source).isDirectory) {
+        targetFS.createDirectories(target)
+        sourceFS.list(source).forEach { entry ->
+            crossFSCopyRecursively(sourceFS, entry, targetFS, target / entry.name)
+        }
+    } else {
+        sourceFS.source(source).buffer().use { source ->
+            targetFS.sink(target).use(source::readAll)
+        }
     }
 }

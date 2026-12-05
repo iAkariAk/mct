@@ -16,6 +16,7 @@ import com.github.ajalt.mordant.rendering.TextColors.*
 import com.github.ajalt.mordant.rendering.TextStyles.bold
 import com.github.ajalt.mordant.widgets.Panel
 import com.github.ajalt.mordant.widgets.Text
+import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flowOn
@@ -35,6 +36,9 @@ import mct.extra.ai.translator.TermExtractionPrompts
 import mct.extra.ai.translator.TermExtractor
 import mct.extra.ai.translator.TermTable
 import mct.extra.ai.translator.translate
+import mct.extra.download.map.MapDownloader
+import mct.extra.download.map.MapDownloaderConfigSet
+import mct.extra.download.map.create
 import mct.kit.TranslationMapping
 import mct.kit.TranslationPool
 import mct.kit.exportIntoPool
@@ -46,9 +50,14 @@ import mct.region.backfillRegion
 import mct.region.extractFromRegion
 import mct.util.io.*
 import mct.util.unreachable
+import okio.FileSystem
 import okio.Path
+import okio.openZip
+import okio.use
 
 private const val PREPROCESSING = "preprocessing.json"
+private const val DOWNLOADER = "downloader.json"
+private const val SRC_ZIP_CAHCE = "src.zip"
 private const val POOL_CACHE = "all_texts.json"
 private const val REGION_EXTRACTION_CACHE = "region_extractions.json"
 private const val DATAPACK_EXTRACTION_CACHE = "datapack_extractions.json"
@@ -60,7 +69,17 @@ private const val CEXT_REPLACEMENTS = "cext_replacements.json"
 
 class ProjectCommands : SuspendingCliktCommand(name = "project") {
     init {
-        subcommands(Init(), Update(), Check(), Preprocessing(), TermExtract(), Translate(), Build(), AssemblePatch())
+        subcommands(
+            Init(),
+            Update(),
+            Download(),
+            Check(),
+            Preprocessing(),
+            TermExtract(),
+            Translate(),
+            Build(),
+            AssemblePatch()
+        )
     }
 
     override fun help(context: Context) = "Project manager"
@@ -141,9 +160,15 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
     val regionExtractionFile by lazy { cache(REGION_EXTRACTION_CACHE) }
     val datapackExtractionFile by lazy { cache(DATAPACK_EXTRACTION_CACHE) }
     val cextExtractionFile by lazy { cache(CEXT_EXTRACTION_CACHE) }
+    val srcZipFile by lazy { cache(SRC_ZIP_CAHCE) }
     val termsFile by lazy { projectDir / projectConfig.terms }
     val mappingFile by lazy { projectDir / projectConfig.mappings }
     val mtlxFile by lazy { projectConfig.mtlx?.let { projectDir / it } }
+    val downloaderConfig by lazy {
+        val path = projectDir / DOWNLOADER
+        if (!fs.exists(path)) return@lazy null
+        path.readJson<MapDownloaderConfigSet>()
+    }
     override val dataVersion by lazy { projectConfig.dataVersion }
 
     context(_: Raise<MCTError>)
@@ -291,6 +316,58 @@ private class Update : ProjectCommand("update", "Update extraction pool") {
             val preprocessing = w.createPreprocessing(preprocessingDir)
             preprocessingFile.writeJson(preprocessing, projectConfig.prettyJson)
         }
+    }
+}
+
+private class Download : ProjectCommand("download", "Download the map from `source`") {
+    context(_: Raise<MCTError>)
+    override suspend fun App() {
+        val url = enforceNotNull(projectConfig.mapInfo.source) {
+            "`source` don't exist!"
+        }.let(::Url)
+        val configs = downloaderConfig ?: run {
+            printlnYellow("File `$DOWNLOADER` don't exist; use default empty config.")
+            emptyMap()
+        }
+
+        MapDownloader.create(url, configs).use { downloader ->
+            enforceNotNull(downloader) {
+                "Unsupported source: $url. Please download it manually."
+            }
+
+            fs.sink(srcZipFile).use { sink ->
+                downloader.download(url, sink)
+            }
+        }
+
+        printlnGreen("Downloaded. Save at $srcZipFile.")
+
+        enforceNot(fs.exists(srcDir)) {
+            "Cannot decompress $srcZipFile automatically because $srcDir exists already."
+        }
+
+        fs.openZip(srcZipFile).use { zfs ->
+            val worldDir = locateWorldDir(zfs)
+            enforceNotNull(worldDir) {
+                "Cannot locate the world dir from $srcZipFile"
+            }
+
+            crossFSCopyRecursively(zfs, worldDir, fs, srcDir)
+        }
+
+        printlnGreen("Done.")
+
+    }
+
+    private fun locateWorldDir(fs: FileSystem, origin: Path = Path.ROOT): Path? {
+        val files = fs.list(origin)
+        if (files.any { it.name == "level.dat" })
+            return origin
+
+        return files.asSequence()
+            .filter { fs.metadata(it).isDirectory }
+            .map { locateWorldDir(fs, it) }
+            .firstOrNull()
     }
 }
 

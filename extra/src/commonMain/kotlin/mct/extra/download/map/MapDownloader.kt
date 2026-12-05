@@ -1,0 +1,135 @@
+package mct.extra.download.map
+
+import arrow.core.raise.context.Raise
+import arrow.core.raise.context.ensure
+import arrow.core.raise.context.raise
+import io.ktor.client.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import mct.MCTError
+import mct.util.unreachable
+import okio.Sink
+
+sealed interface MapDownloaderError : MCTError
+
+
+// website : config
+typealias MapDownloaderConfigSet = Map<String, MapDownloaderConfig>
+
+@Serializable
+sealed interface MapDownloaderConfig
+
+sealed class MapDownloader<C : MapDownloaderConfig>(
+    val config: C
+) : AutoCloseable {
+    companion {
+        internal val globalHttpClient = HttpClient(::configClient)
+        internal val globalDownloadClient = HttpClient {}
+
+        internal fun configClient(config: HttpClientConfig<*>) = config.apply {
+            install(ContentNegotiation) {
+                json()
+            }
+
+            install(HttpTimeout) {
+                connectTimeoutMillis = 30_000
+                requestTimeoutMillis = 30_000
+                socketTimeoutMillis = 30_000
+            }
+        }
+    }
+
+    abstract val domains: List<String>
+
+    context(_: arrow.core.raise.Raise<MapDownloaderError>)
+    abstract suspend fun download(url: Url, sink: Sink)
+}
+
+
+interface MapDownloaderFactory<C : MapDownloaderConfig> {
+    val website: String
+    val domains: List<String>
+
+    fun validateDownloadable(url: Url): Boolean
+
+    fun withConfig(config: C): MapDownloader<C>
+}
+
+interface OptionalMapDownloaderFactory<C : MapDownloaderConfig> : MapDownloaderFactory<C> {
+    fun withoutConfig(): MapDownloader<C>
+}
+
+
+@Suppress("ClassName")
+@Serializable
+@SerialName("_dead")
+private data object _DEAD_CONFIG : MapDownloaderConfig
+
+// Sentinel
+@Suppress("ClassName")
+private object DEAD_WEBSITE : MapDownloaderFactory<_DEAD_CONFIG> {
+    override val website = "_dead"
+    override fun validateDownloadable(url: Url) = false
+    override fun withConfig(config: _DEAD_CONFIG): MapDownloader<_DEAD_CONFIG> = unreachable
+
+    val DOMAINS = listOf(
+        "ctmrepository.com", "www.ctmrepository.com"
+    )
+
+    override val domains = DOMAINS
+}
+
+
+private val factories = buildMap<String, MapDownloaderFactory<*>> {
+    fun List<String>.associate(factory: MapDownloaderFactory<*>) {
+        associateWithTo(this@buildMap) { factory }
+    }
+
+    CTMMaps.DOMAINS.associate(CTMMaps.Factory)
+    DEAD_WEBSITE.DOMAINS.associate(DEAD_WEBSITE)
+}
+
+
+sealed interface CreateMapDownloaderError : MapDownloaderError {
+    data class DeadWebsite(val domain: String) : CreateMapDownloaderError {
+        override val message = "The website $domain was dead."
+    }
+
+    data class InvalidatedUrl(val domain: String, val url: Url) : CreateMapDownloaderError {
+        override val message = "$url isn't a downloadable for $domain"
+    }
+
+    data class MissingConfig(val domain: String) : CreateMapDownloaderError {
+        override val message = "Missing `$domain` in download WEBSITE."
+    }
+}
+
+context(_: Raise<CreateMapDownloaderError>)
+companion fun MapDownloader.create(url: Url, configs: MapDownloaderConfigSet = emptyMap()): MapDownloader<*>? {
+    val domain = url.host
+    val factory = factories[domain] ?: return null
+    ensure(factory !is DEAD_WEBSITE) {
+        CreateMapDownloaderError.DeadWebsite(domain)
+    }
+    ensure(factory.validateDownloadable(url)) {
+        CreateMapDownloaderError.InvalidatedUrl(domain, url)
+    }
+    val config = configs[factory.website] ?: factory.domains.firstNotNullOfOrNull(configs::get)
+
+    @Suppress("UNCHECKED_CAST")
+    return when {
+        config == null && factory !is OptionalMapDownloaderFactory -> raise(
+            CreateMapDownloaderError.MissingConfig(
+                domain
+            )
+        )
+
+        config == null && factory is OptionalMapDownloaderFactory -> factory.withoutConfig()
+        config != null -> (factory as MapDownloaderFactory<MapDownloaderConfig>).withConfig(config)
+        else -> unreachable
+    }
+}

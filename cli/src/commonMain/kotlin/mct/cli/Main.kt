@@ -14,6 +14,7 @@ import mct.cli.cmd.kits.PatchCommands
 import mct.cli.cmd.project.ProjectCommands
 import mct.cli.cmd.region.RegionCommands
 import mct.cli.cmd.test.TestCommands
+import kotlin.contracts.contract
 import kotlin.time.Instant
 
 // calling `exitProcess` in CoroutineScope will cause deadlock
@@ -64,6 +65,11 @@ inline fun enforceNot(value: Boolean, message: () -> String) {
     if (value) panic(message())
 }
 
-inline fun enforceNotNull(value: Any?, message: () -> String) {
+inline fun <T : Any> enforceNotNull(value: T?, message: () -> String): T {
+    contract {
+        returns() implies (value != null)
+    }
+
     if (value == null) panic(message())
+    return value
 }
