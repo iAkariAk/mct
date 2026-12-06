@@ -1,7 +1,7 @@
 package mct.dp.mcjson
 
 import mct.MCTPattern
-import mct.dp.Extractor
+import mct.dp.DatapackExtractorForText
 import mct.util.NonstandardJson
 
 val MCJson = NonstandardJson(
@@ -13,18 +13,11 @@ val MCJson = NonstandardJson(
 
 internal fun MCJsonExtractor(
     pattern: MCTPattern,
-) = Extractor("MCJson", "json") { sourcePath, (file, tmp) ->
-    val (getSource, close) = tmp
-    val source = getSource()
-    val text = source.readUtf8()
-    try {
-        extractTextFromMCJson(
-            text,
-            source = sourcePath.name,
-            path = file.path,
-            pattern
-        ).toList()
-    } finally {
-        close(source)
-    }
+) = DatapackExtractorForText("MCJson", "json") { sourcePath, filePath, text ->
+    extractTextFromMCJson(
+        text,
+        source = sourcePath.name,
+        path = filePath,
+        pattern
+    ).toList()
 }

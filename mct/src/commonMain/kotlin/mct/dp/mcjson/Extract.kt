@@ -78,7 +78,7 @@ private fun JsonElement.extractTextsByPointer(): Sequence<PointerWithExtension> 
                 FormatKind.JsonObj,
             )
         )
-    } else asSequence().withIndex().flatMap { (index, element) ->
+    } else asSequence().withIndex().flatMap { [index, element] ->
         element.extractTextsByPointer().map {
             it.copy(pointer = it.pointer.markArray(index))
         }
