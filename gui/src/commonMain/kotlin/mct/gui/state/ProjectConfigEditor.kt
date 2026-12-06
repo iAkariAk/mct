@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import mct.Env
 import mct.cli.cmd.project.*
 import mct.gui.model.ProjectPatternPaths
+import mct.gui.model.TranslationApiKind
 import mct.gui.model.ProjectPatternSlot
 import mct.gui.services.writeProjectConfig
 
@@ -75,11 +76,20 @@ class ProjectConfigEditor(
     val aiStaticChecking = field { it.ai.staticChecking }
 
     val engineKind = field { ProjectEngineKind.of(it.translation.engine) }
+    val apiKind = field {
+        TranslationApiKind.of(
+            it.translation.engine as? TranslationEngine.Api
+                ?: lastApiEngine
+                ?: TranslationEngine.Api.MTranServer.Default
+        )
+    }
     val apiUrl = field {
-        (it.translation.engine as? TranslationEngine.Api.MTranServer)?.apiUrl
+        (it.translation.engine as? TranslationEngine.Api)?.apiUrlOrNull()
             ?: TranslationEngine.Api.MTranServer.Default.apiUrl
     }
-    val apiToken = field { (it.translation.engine as? TranslationEngine.Api.MTranServer)?.token }
+    val apiToken = field { (it.translation.engine as? TranslationEngine.Api)?.primaryTokenOrNull() }
+    val apiAppId = field { (it.translation.engine as? TranslationEngine.Api)?.appIdOrNull() }
+    val apiRegion = field { (it.translation.engine as? TranslationEngine.Api)?.regionOrNull() }
     val apiMaxRetry = field {
         (it.translation.engine as? TranslationEngine.Api)?.config?.maxRetry
             ?: TranslationEngine.Api.ApiConfig.Default.maxRetry
@@ -132,6 +142,25 @@ class ProjectConfigEditor(
 
     fun setApiUrl(value: String) = updateApi { it.withUrl(value) }
     fun setApiToken(value: String?) = updateApi { it.withToken(value) }
+    fun setApiAppId(value: String?) = updateApi { it.withAppId(value) }
+    fun setApiRegion(value: String?) = updateApi { it.withRegion(value) }
+
+    fun selectApiEngineKind(kind: TranslationApiKind) = updateApi { api ->
+        if (TranslationApiKind.of(api) == kind) return@updateApi api
+        val config = api.config
+        when (kind) {
+            TranslationApiKind.MTranServer -> TranslationEngine.Api.MTranServer(config = config)
+            TranslationApiKind.Google -> TranslationEngine.Api.Google(config = config)
+            TranslationApiKind.AjaxGoogle -> TranslationEngine.Api.AjaxGoogle(config = config)
+            TranslationApiKind.Microsoft -> TranslationEngine.Api.Microsoft(config = config)
+            TranslationApiKind.Azure -> TranslationEngine.Api.Azure(config = config)
+            TranslationApiKind.DeepL -> TranslationEngine.Api.Deepl(config = config)
+            TranslationApiKind.Youdao -> TranslationEngine.Api.Youdao(config = config)
+            TranslationApiKind.Baidu -> TranslationEngine.Api.Baidu(config = config)
+            TranslationApiKind.Alibaba -> TranslationEngine.Api.Alibaba(config = config)
+        }
+    }
+
     fun updateApiConfig(transform: (TranslationEngine.Api.ApiConfig) -> TranslationEngine.Api.ApiConfig) =
         updateApi { it.withConfig(transform(it.config)) }
 
@@ -181,7 +210,7 @@ class ProjectPatternSlotEditor internal constructor(
 
 enum class ProjectEngineKind(val label: String) {
     Ai("AI"),
-    Api("API（MTranServer）");
+    Api("API");
 
     companion object {
         fun of(engine: TranslationEngine): ProjectEngineKind = when (engine) {
@@ -219,14 +248,98 @@ private fun ProjectPatternPaths.toPatternWithBuiltin() = PatternWithBuiltin(path
 
 private fun TranslationEngine.Api.withUrl(url: String): TranslationEngine.Api = when (this) {
     is TranslationEngine.Api.MTranServer -> copy(apiUrl = url)
+    is TranslationEngine.Api.Google -> copy(apiUrl = url)
+    is TranslationEngine.Api.AjaxGoogle -> copy(apiUrl = url)
+    is TranslationEngine.Api.Azure -> copy(apiUrl = url)
+    is TranslationEngine.Api.Youdao -> copy(apiUrl = url)
+    is TranslationEngine.Api.Baidu -> copy(apiUrl = url)
+    is TranslationEngine.Api.Microsoft,
+    is TranslationEngine.Api.Deepl,
+    is TranslationEngine.Api.Alibaba -> this
 }
 
 private fun TranslationEngine.Api.withToken(token: String?): TranslationEngine.Api = when (this) {
     is TranslationEngine.Api.MTranServer -> copy(token = token)
+    is TranslationEngine.Api.Google -> copy(apiKey = token)
+    is TranslationEngine.Api.Azure -> copy(subscriptionKey = token.orEmpty())
+    is TranslationEngine.Api.Deepl -> copy(authKey = token.orEmpty())
+    is TranslationEngine.Api.Youdao -> copy(appKey = token.orEmpty())
+    is TranslationEngine.Api.Baidu -> copy(appKey = token.orEmpty())
+    is TranslationEngine.Api.Alibaba -> copy(accessKeySecret = token.orEmpty())
+    is TranslationEngine.Api.AjaxGoogle,
+    is TranslationEngine.Api.Microsoft -> this
+}
+
+private fun TranslationEngine.Api.apiUrlOrNull(): String? = when (this) {
+    is TranslationEngine.Api.MTranServer -> apiUrl
+    is TranslationEngine.Api.Google -> apiUrl
+    is TranslationEngine.Api.AjaxGoogle -> apiUrl
+    is TranslationEngine.Api.Azure -> apiUrl
+    is TranslationEngine.Api.Youdao -> apiUrl
+    is TranslationEngine.Api.Baidu -> apiUrl
+    is TranslationEngine.Api.Microsoft,
+    is TranslationEngine.Api.Deepl,
+    is TranslationEngine.Api.Alibaba -> null
+}
+
+private fun TranslationEngine.Api.primaryTokenOrNull(): String? = when (this) {
+    is TranslationEngine.Api.MTranServer -> token
+    is TranslationEngine.Api.Google -> apiKey
+    is TranslationEngine.Api.Azure -> subscriptionKey.ifBlank { null }
+    is TranslationEngine.Api.Deepl -> authKey.ifBlank { null }
+    is TranslationEngine.Api.Youdao -> appKey.ifBlank { null }
+    is TranslationEngine.Api.Baidu -> appKey.ifBlank { null }
+    is TranslationEngine.Api.Alibaba -> accessKeySecret.ifBlank { null }
+    is TranslationEngine.Api.AjaxGoogle,
+    is TranslationEngine.Api.Microsoft -> null
+}
+
+private fun TranslationEngine.Api.appIdOrNull(): String? = when (this) {
+    is TranslationEngine.Api.Youdao -> appId
+    is TranslationEngine.Api.Baidu -> appId
+    is TranslationEngine.Api.Alibaba -> accessKeyId
+    else -> null
+}
+
+private fun TranslationEngine.Api.regionOrNull(): String? = when (this) {
+    is TranslationEngine.Api.Azure -> region
+    else -> null
+}
+
+private fun TranslationEngine.Api.withAppId(id: String?): TranslationEngine.Api = when (this) {
+    is TranslationEngine.Api.Youdao -> copy(appId = id.orEmpty())
+    is TranslationEngine.Api.Baidu -> copy(appId = id.orEmpty())
+    is TranslationEngine.Api.Alibaba -> copy(accessKeyId = id.orEmpty())
+    else -> this
+}
+
+private fun TranslationEngine.Api.withRegion(region: String?): TranslationEngine.Api = when (this) {
+    is TranslationEngine.Api.Azure -> copy(region = region)
+    else -> this
+}
+
+private fun TranslationApiKind.Companion.of(api: TranslationEngine.Api): TranslationApiKind = when (api) {
+    is TranslationEngine.Api.MTranServer -> TranslationApiKind.MTranServer
+    is TranslationEngine.Api.Google -> TranslationApiKind.Google
+    is TranslationEngine.Api.AjaxGoogle -> TranslationApiKind.AjaxGoogle
+    is TranslationEngine.Api.Microsoft -> TranslationApiKind.Microsoft
+    is TranslationEngine.Api.Azure -> TranslationApiKind.Azure
+    is TranslationEngine.Api.Deepl -> TranslationApiKind.DeepL
+    is TranslationEngine.Api.Youdao -> TranslationApiKind.Youdao
+    is TranslationEngine.Api.Baidu -> TranslationApiKind.Baidu
+    is TranslationEngine.Api.Alibaba -> TranslationApiKind.Alibaba
 }
 
 private fun TranslationEngine.Api.withConfig(
     config: TranslationEngine.Api.ApiConfig,
 ): TranslationEngine.Api = when (this) {
     is TranslationEngine.Api.MTranServer -> copy(config = config)
+    is TranslationEngine.Api.Google -> copy(config = config)
+    is TranslationEngine.Api.AjaxGoogle -> copy(config = config)
+    is TranslationEngine.Api.Microsoft -> copy(config = config)
+    is TranslationEngine.Api.Azure -> copy(config = config)
+    is TranslationEngine.Api.Deepl -> copy(config = config)
+    is TranslationEngine.Api.Youdao -> copy(config = config)
+    is TranslationEngine.Api.Baidu -> copy(config = config)
+    is TranslationEngine.Api.Alibaba -> copy(config = config)
 }

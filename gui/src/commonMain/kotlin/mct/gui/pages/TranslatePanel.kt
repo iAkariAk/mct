@@ -39,7 +39,6 @@ fun TranslatePanel(
     onOptimizePrompt: () -> Unit = {},
 ) {
     var showToken by remember { mutableStateOf(false) }
-    var showApiToken by remember { mutableStateOf(false) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
     // Read the latest state at invocation time so every field callback below keeps a stable identity: a captured `state` would be invalidated by any edit, recomposing the whole panel.
     val currentState by rememberUpdatedState(state)
@@ -77,7 +76,11 @@ fun TranslatePanel(
                 TranslationEngine.Ai -> state.model.isNotBlank() && state.apiToken.isNotBlank() &&
                         state.termOutput.isNotBlank()
 
-                TranslationEngine.Api -> api.url.isNotBlank() && api.targetLanguage.isNotBlank()
+                TranslationEngine.Api ->
+                    api.targetLanguage.isNotBlank() &&
+                            (!api.kind.requiresUrl || api.url.isNotBlank()) &&
+                            (!api.kind.requiresToken || api.token.isNotBlank()) &&
+                            (!api.kind.requiresAppId || api.appId.isNotBlank())
             }
 
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -211,57 +214,45 @@ fun TranslatePanel(
                     entries = TranslationApiKind.entries,
                     selected = api.kind,
                     label = { it.label },
-                    onSelected = { kind -> updateApi { it.copy(kind = kind) } },
+                    onSelected = { kind ->
+                        updateApi {
+                            it.copy(kind = kind, url = kind.defaultUrl.orEmpty(), token = "", appId = "", region = "")
+                        }
+                    },
                 )
 
-                when (api.kind) {
-                    TranslationApiKind.MTranServer -> {
-                        ConfigTextField(
-                            value = api.url,
-                            onValueChange = { url -> updateApi { it.copy(url = url) } },
-                            label = { Text("API 服务地址") },
-                            placeholder = { Text("例如 http://127.0.0.1:8989/") }
-                        )
+                ApiEngineFields(
+                    kind = api.kind,
+                    url = api.url,
+                    onUrlChange = { url -> updateApi { it.copy(url = url) } },
+                    token = api.token,
+                    onTokenChange = { token -> updateApi { it.copy(token = token) } },
+                    appId = api.appId,
+                    onAppIdChange = { appId -> updateApi { it.copy(appId = appId) } },
+                    region = api.region,
+                    onRegionChange = { region -> updateApi { it.copy(region = region) } },
+                )
 
-                        ConfigTextField(
-                            value = api.token,
-                            onValueChange = { token -> updateApi { it.copy(token = token) } },
-                            label = { Text("访问令牌（可选）") },
-                            placeholder = { Text("留空则不附带 Authorization") },
-                            visualTransformation = if (showApiToken) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            trailingIcon = {
-                                TextButton(onClick = { showApiToken = !showApiToken }) {
-                                    Text(if (showApiToken) "隐藏" else "显示")
-                                }
-                            }
-                        )
+                ConfigTextField(
+                    value = api.sourceLanguage,
+                    onValueChange = { source -> updateApi { it.copy(sourceLanguage = source) } },
+                    label = { Text("源语言代码") },
+                    placeholder = { Text("留空自动检测，例如 en-US") }
+                )
 
-                        ConfigTextField(
-                            value = api.sourceLanguage,
-                            onValueChange = { source -> updateApi { it.copy(sourceLanguage = source) } },
-                            label = { Text("源语言代码") },
-                            placeholder = { Text("留空自动检测，例如 en_us") }
-                        )
+                ConfigTextField(
+                    value = api.targetLanguage,
+                    onValueChange = { target -> updateApi { it.copy(targetLanguage = target) } },
+                    label = { Text("目标语言代码") },
+                    placeholder = { Text("zh-CN") }
+                )
 
-                        ConfigTextField(
-                            value = api.targetLanguage,
-                            onValueChange = { target -> updateApi { it.copy(targetLanguage = target) } },
-                            label = { Text("目标语言代码") },
-                            placeholder = { Text("zh_cn") }
-                        )
-
-                        ConfigTextField(
-                            value = api.maxRetry,
-                            onValueChange = { retry -> updateApi { it.copy(maxRetry = retry) } },
-                            label = { Text("最大重试次数") },
-                            placeholder = { Text("20") }
-                        )
-                    }
-                }
+                ConfigTextField(
+                    value = api.maxRetry,
+                    onValueChange = { retry -> updateApi { it.copy(maxRetry = retry) } },
+                    label = { Text("最大重试次数") },
+                    placeholder = { Text("20") }
+                )
             }
         }
 

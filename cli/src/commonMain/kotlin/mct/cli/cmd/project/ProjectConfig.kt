@@ -20,9 +20,17 @@ import mct.extra.translator.ai.LLMTranslationPrompts
 import mct.extra.translator.ai.LLMTranslator
 import mct.extra.translator.ai.MapInfo
 import mct.extra.translator.ai.TermTable
+import mct.extra.translator.api.AjaxGoogleTranslation
+import mct.extra.translator.api.AlibabaTranslation
 import mct.extra.translator.api.ApiTranslator
+import mct.extra.translator.api.AzureTranslation
+import mct.extra.translator.api.BaiduTranslation
+import mct.extra.translator.api.DeeplTranslation
+import mct.extra.translator.api.GoogleTranslation
 import mct.extra.translator.api.MTranServerTranslation
+import mct.extra.translator.api.MicrosoftTranslation
 import mct.extra.translator.api.TranslationApi
+import mct.extra.translator.api.YoudaoTranslation
 import mct.model.patch.PathKind
 import mct.nbt.BuiltinNbtPatterns
 import mct.pointer.DataPointerPattern
@@ -208,10 +216,10 @@ sealed class TranslationEngine {
         data class ApiConfig(
             @SerialName("max_retry")
             val maxRetry: Int = Translator.MAX_RETRY_COUNT,
-            @TomlComments("Source language code, auto when empty")
+            @TomlComments("Source language code (BCP 47), auto when empty")
             val source: String? = null,
-            @TomlComments("Target language code")
-            val target: String = "zh_cn",
+            @TomlComments("Target language code (BCP 47)")
+            val target: String = "zh-CN",
         ) {
             companion object {
                 val Default = ApiConfig()
@@ -252,6 +260,229 @@ sealed class TranslationEngine {
 
             override fun display(): String = "MTranServer($apiUrl)"
 
+        }
+
+        @Serializable
+        @SerialName("Google")
+        data class Google(
+            @TomlComments("Google frontend API key; omit to use the public key")
+            @SerialName("api_key")
+            val apiKey: String? = null,
+            @SerialName("api_url")
+            val apiUrl: String = "https://translate-pa.googleapis.com",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Google()
+            }
+
+            override fun createApi(): TranslationApi =
+                if (apiKey.isNullOrBlank()) {
+                    GoogleTranslation(
+                        apiUrl = apiUrl,
+                        maxRetry = config.maxRetry,
+                        sourceLanguage = config.source,
+                        targetLanguage = config.target
+                    )
+                } else {
+                    GoogleTranslation(
+                        apiKey = apiKey,
+                        apiUrl = apiUrl,
+                        maxRetry = config.maxRetry,
+                        sourceLanguage = config.source,
+                        targetLanguage = config.target
+                    )
+                }
+
+            override fun display(): String = "Google($apiUrl)"
+        }
+
+        @Serializable
+        @SerialName("AjaxGoogle")
+        data class AjaxGoogle(
+            @SerialName("api_url")
+            val apiUrl: String = "https://translate.googleapis.com",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = AjaxGoogle()
+            }
+
+            override fun createApi(): TranslationApi =
+                AjaxGoogleTranslation(
+                    apiUrl = apiUrl,
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "AjaxGoogle($apiUrl)"
+        }
+
+        @Serializable
+        @SerialName("Microsoft")
+        data class Microsoft(
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Microsoft()
+            }
+
+            override fun createApi(): TranslationApi =
+                MicrosoftTranslation(
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "Microsoft(Bing)"
+        }
+
+        @Serializable
+        @SerialName("Azure")
+        data class Azure(
+            @TomlComments("Azure Translator subscription key")
+            @SerialName("subscription_key")
+            val subscriptionKey: String = "",
+            @TomlComments("Azure Translator region, optional")
+            val region: String? = null,
+            @SerialName("api_url")
+            val apiUrl: String = "https://api.cognitive.microsofttranslator.com",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Azure()
+            }
+
+            override fun createApi(): TranslationApi =
+                AzureTranslation(
+                    subscriptionKey = subscriptionKey,
+                    region = region,
+                    apiUrl = apiUrl,
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "Azure($apiUrl)"
+        }
+
+        @Serializable
+        @SerialName("DeepL")
+        data class Deepl(
+            @TomlComments("DeepL authentication key")
+            @SerialName("auth_key")
+            val authKey: String = "",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Deepl()
+            }
+
+            override fun createApi(): TranslationApi =
+                DeeplTranslation(
+                    authKey = authKey,
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "DeepL"
+        }
+
+        @Serializable
+        @SerialName("Youdao")
+        data class Youdao(
+            @TomlComments("Youdao application ID")
+            @SerialName("app_id")
+            val appId: String = "",
+            @TomlComments("Youdao application secret")
+            @SerialName("app_key")
+            val appKey: String = "",
+            @SerialName("api_url")
+            val apiUrl: String = "https://openapi.youdao.com/v2/api",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Youdao()
+            }
+
+            override fun createApi(): TranslationApi =
+                YoudaoTranslation(
+                    appId = appId,
+                    appKey = appKey,
+                    apiUrl = apiUrl,
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "Youdao"
+        }
+
+        @Serializable
+        @SerialName("Baidu")
+        data class Baidu(
+            @TomlComments("Baidu application ID")
+            @SerialName("app_id")
+            val appId: String = "",
+            @TomlComments("Baidu application secret")
+            @SerialName("app_key")
+            val appKey: String = "",
+            @SerialName("api_url")
+            val apiUrl: String = "https://fanyi-api.baidu.com/api/trans/vip/translate",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Baidu()
+            }
+
+            override fun createApi(): TranslationApi =
+                BaiduTranslation(
+                    appId = appId,
+                    appKey = appKey,
+                    apiUrl = apiUrl,
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "Baidu"
+        }
+
+        @Serializable
+        @SerialName("Alibaba")
+        data class Alibaba(
+            @TomlComments("Alibaba Cloud access key ID")
+            @SerialName("access_key_id")
+            val accessKeyId: String = "",
+            @TomlComments("Alibaba Cloud access key secret")
+            @SerialName("access_key_secret")
+            val accessKeySecret: String = "",
+            @TomlInlineTable
+            override val config: ApiConfig = ApiConfig.Default,
+        ) : Api() {
+            companion object {
+                val Default = Alibaba()
+            }
+
+            override fun createApi(): TranslationApi =
+                AlibabaTranslation(
+                    accessKeyId = accessKeyId,
+                    accessKeySecret = accessKeySecret,
+                    maxRetry = config.maxRetry,
+                    sourceLanguage = config.source,
+                    targetLanguage = config.target
+                )
+
+            override fun display(): String = "Alibaba"
         }
 
         abstract fun createApi(): TranslationApi

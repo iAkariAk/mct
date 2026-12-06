@@ -247,7 +247,6 @@ class TranslatorTest : FreeSpec({
                 )
 
                 shouldNotRaise {
-
                     val result = translator.translate(JsonStr, sources)
                     result.size shouldBe sources.size
                     callChunkSizes.sum() shouldBe sources.size
@@ -334,7 +333,7 @@ class TranslatorTest : FreeSpec({
                                     ),
                                     concurrentByKind = true,
                                     onCancel = { _, salvaged ->
-                                        cancellationCalls.incrementAndGet()
+                                        val _ = cancellationCalls.incrementAndGet()
                                         rescued = salvaged
                                     },
                                 )

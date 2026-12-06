@@ -29,7 +29,7 @@ sealed interface TranslationResult {
 }
 
 interface Translator : EnvHolder, AutoCloseable {
-    companion object {
+    companion {
         const val MAX_RETRY_COUNT = 20
     }
 
@@ -122,5 +122,29 @@ sealed interface ApiTranslationError : TranslationError {
     data class RetryTooMuch(val maxRetry: Int, val exceptions: List<Exception>) : ApiTranslationError {
         override val message =
             "Retry too much, exceeding max retry $maxRetry; Exceptions: ${exceptions.joinToString("\n---\n") { it.message ?: "<null>" }}"
+    }
+
+    data class NotRetryable(val exception: Exception) : ApiTranslationError {
+        override val message = "Non-retryable API error: ${exception.message}"
+    }
+
+    data object MissingApiKey : ApiTranslationError {
+        override val message = "API key is missing"
+    }
+
+    data class InvalidApiKey(val detail: String) : ApiTranslationError {
+        override val message = "API key is invalid: $detail"
+    }
+
+    data class Prohibited(val detail: String) : ApiTranslationError {
+        override val message = "Request was rejected: $detail"
+    }
+
+    data class InvalidResponse(val detail: String) : ApiTranslationError {
+        override val message = "Invalid translation response: $detail"
+    }
+
+    data class ApiError(val code: String?, val detail: String) : ApiTranslationError {
+        override val message = "API error${code?.let { " [$it]" } ?: ""}: $detail"
     }
 }

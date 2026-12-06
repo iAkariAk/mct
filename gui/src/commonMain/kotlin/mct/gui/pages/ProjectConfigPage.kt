@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mct.gui.components.*
 import mct.gui.model.ProjectSection
+import mct.gui.model.TranslationApiKind
 import mct.gui.model.label
 import mct.gui.services.PROJECT_FILE
 import mct.gui.state.ProjectConfigEditor
@@ -374,18 +375,25 @@ private fun ProjectEngineGroup(editor: ProjectConfigEditor) {
             onSelected = editor::selectEngineKind,
         )
         if (editor.engineKind.value == ProjectEngineKind.Api) {
-            ConfigTextField(
-                label = "服务地址",
-                hint = "translation.engine.api_url — MTranServer 服务地址",
-                value = editor.apiUrl,
-                onValueChange = editor::setApiUrl,
+            ConfigButtonGroupRow(
+                label = "API 引擎",
+                hint = "translation.engine.type — API 翻译引擎",
+                entries = TranslationApiKind.entries,
+                selected = editor.apiKind,
+                entryLabel = { it.label },
+                onSelected = editor::selectApiEngineKind,
             )
-            ConfigNullableTextField(
-                label = "服务 Token",
-                hint = "translation.engine.token — 可选的服务访问令牌",
-                value = editor.apiToken,
-                onValueChange = editor::setApiToken,
-                monospace = true,
+            val kind = editor.apiKind.value
+            ApiEngineFields(
+                kind = kind,
+                url = editor.apiUrl.value,
+                onUrlChange = editor::setApiUrl,
+                token = editor.apiToken.value.orEmpty(),
+                onTokenChange = { editor.setApiToken(it.ifBlank { null }) },
+                appId = editor.apiAppId.value.orEmpty(),
+                onAppIdChange = { editor.setApiAppId(it.ifBlank { null }) },
+                region = editor.apiRegion.value.orEmpty(),
+                onRegionChange = { editor.setApiRegion(it.ifBlank { null }) },
             )
             ConfigIntField(
                 label = "最大重试次数",
@@ -402,7 +410,7 @@ private fun ProjectEngineGroup(editor: ProjectConfigEditor) {
             )
             ConfigTextField(
                 label = "目标语言代码",
-                hint = "translation.engine.config.target — 目标语言代码（默认 zh_cn）",
+                hint = "translation.engine.config.target — 目标语言代码（BCP 47，默认 zh-CN）",
                 value = editor.apiTarget,
                 onValueChange = { value -> editor.updateApiConfig { it.copy(target = value) } },
             )

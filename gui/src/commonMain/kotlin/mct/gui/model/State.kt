@@ -123,16 +123,71 @@ enum class TranslationEngine(val label: String) {
 enum class TranslationApiKind(val label: String) {
     @SerialName("mtran_server")
     MTranServer("MTranServer"),
+
+    @SerialName("google")
+    Google("Google"),
+
+    @SerialName("ajax_google")
+    AjaxGoogle("AjaxGoogle"),
+
+    @SerialName("microsoft")
+    Microsoft("Microsoft"),
+
+    @SerialName("azure")
+    Azure("Azure"),
+
+    @SerialName("deepl")
+    DeepL("DeepL"),
+
+    @SerialName("youdao")
+    Youdao("Youdao"),
+
+    @SerialName("baidu")
+    Baidu("Baidu"),
+
+    @SerialName("alibaba")
+    Alibaba("Alibaba");
+
+    val defaultUrl: String?
+        get() = when (this) {
+            MTranServer -> "http://127.0.0.1:8989"
+            Google -> "https://translate-pa.googleapis.com"
+            AjaxGoogle -> "https://translate.googleapis.com"
+            Azure -> "https://api.cognitive.microsofttranslator.com"
+            Youdao -> "https://openapi.youdao.com/v2/api"
+            Baidu -> "https://fanyi-api.baidu.com/api/trans/vip/translate"
+            Microsoft, DeepL, Alibaba -> null
+        }
+
+    val requiresUrl: Boolean get() = defaultUrl != null
+    val hasToken: Boolean get() = this != AjaxGoogle && this != Microsoft
+    val requiresToken: Boolean get() = this in setOf(Azure, DeepL, Youdao, Baidu, Alibaba)
+    val requiresAppId: Boolean get() = this in setOf(Youdao, Baidu, Alibaba)
+    val tokenLabel: String
+        get() = when (this) {
+            MTranServer -> "访问令牌（可选）"
+            Google -> "API Key（可选）"
+            Azure -> "Subscription Key"
+            DeepL -> "Auth Key"
+            Youdao, Baidu -> "App Key"
+            Alibaba -> "Access Key Secret"
+            AjaxGoogle, Microsoft -> ""
+        }
+
+    val appIdLabel: String
+        get() = if (this == Alibaba) "Access Key ID" else "App ID"
 }
 
 @Serializable
 @Immutable
 data class ApiTranslateState(
     val kind: TranslationApiKind = TranslationApiKind.MTranServer,
-    val url: String = "http://127.0.0.1:8989/",
+    val url: String = TranslationApiKind.MTranServer.defaultUrl.orEmpty(),
     val token: String = "",
+    val appId: String = "",
+    val region: String = "",
     val sourceLanguage: String = "",
-    val targetLanguage: String = "zh_cn",
+    val targetLanguage: String = "zh-CN",
     val maxRetry: String = Translator.MAX_RETRY_COUNT.toString(),
 )
 

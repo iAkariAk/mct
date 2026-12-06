@@ -22,6 +22,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import mct.Logger
+import mct.extra.FAKE_UA
 import mct.util.Regex2
 import okio.*
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -72,7 +73,7 @@ internal sealed interface SiteError : MapDownloaderError {
 }
 
 internal val BROWSER_HEADERS = Headers.build {
-    append(HttpHeaders.UserAgent, MapDownloader.UA)
+    append(HttpHeaders.UserAgent, FAKE_UA)
     append(
         HttpHeaders.Accept,
         "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
@@ -86,7 +87,7 @@ internal val BROWSER_HEADERS = Headers.build {
 }
 
 internal val FILE_HEADERS = Headers.build {
-    append(HttpHeaders.UserAgent, MapDownloader.UA)
+    append(HttpHeaders.UserAgent, FAKE_UA)
     append(HttpHeaders.Accept, "*/*")
 }
 

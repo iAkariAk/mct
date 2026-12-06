@@ -24,7 +24,7 @@ java -jar cli/build/libs/cli-0.0-SNAPSHOT-all.jar --version
 ## 二、`mct project` 全流程
 
 ```text
-project init <名称> --from <地图目录> [-D <父目录>] [--translation-engine=(ai|api)]
+project init <名称> --from <地图目录> [-D <父目录>] [--translation-engine=(ai|mt_tran_server|google|ajax_google|microsoft|azure|baidu|alibaba|youdao|deepl)]
 project download      按 map_info.source 下载地图并解压为 src/
 project update        抽取文本，更新缓存与 missing.json
 project check         重新计算并无条件覆写 missing.json
@@ -158,29 +158,47 @@ kind = "immediate"         # immediate | deferred
 |---|---|---|---|
 | agent 自翻（默认） | 否 | 手动维护 `terms.json` | 质量与上下文把控优先 |
 | `ai`（OpenAI 兼容） | 是 | 有（`project term` + `terms.json`） | 批量自动翻译且重视术语 |
-| `api`（MTranServer） | 否 | 无 | 离线、免费、大文本量 |
+| `api`（见 4.2） | — | 无 | 按需选择 MTranServer / Google / AjaxGoogle / Microsoft / Azure / DeepL / Youdao / Baidu / Alibaba |
 
 ### 4.1 `ai` 链路
 
 1. 向用户获取 **base URL、模型名、token**，勿猜测模型名（源码仅保证 URL 末尾带 `/`，不强制 `/v1/`）。
 2. token 优先使用 `@环境变量名`；不确定流式支持时保持 `use_stream_api = true`。
-3. 先用小样本测试 `project translate`，确认无 401/404 再跑全量。未配 token 时，`ai` 引擎的 `project translate` 与 `project term` 会直接报错（`api` 引擎的 `translate` 不需要 token）。
+3. 先用小样本测试 `project translate`，确认无 401/404 再跑全量。未配 token 时，`ai` 引擎的 `project translate` 与 `project term` 会直接报错（`api` 引擎按 4.2 配置凭证；MTranServer 无 token 也可用）。
 
-### 4.2 `api` 链路（MTranServer）
+### 4.2 `api` 链路
 
-项目地址：`https://github.com/xxnuo/MTranServer`（默认端口 `8989`，环境变量 `MT_PORT` / `MT_API_TOKEN` / `MT_OFFLINE`）。
+`type` 可选值及主要字段：
+
+| type | 主要字段 | 批量 |
+|---|---|---|
+| `MTranServer` | `api_url`、`token?`、`concurrency` | 是 |
+| `Google` | `api_key?`、`api_url` | 否 |
+| `AjaxGoogle` | `api_url` | 否 |
+| `Microsoft` | 无 | 否 |
+| `Azure` | `subscription_key`、`region?`、`api_url` | 是 |
+| `DeepL` | `auth_key` | 是 |
+| `Youdao` | `app_id`、`app_key`、`api_url` | 是 |
+| `Baidu` | `app_id`、`app_key`、`api_url` | 是 |
+| `Alibaba` | `access_key_id`、`access_key_secret` | 是 |
+
+所有 `api` 引擎共用 `config = { max_retry, source, target }`；语言码使用 BCP 47。`api_key` 留空时 `Google` 使用公开 key。
+
+`project init --translation-engine` 使用对应小写名称（如 `google`、`mt_tran_server`）。
+
+MTranServer 项目地址：`https://github.com/xxnuo/MTranServer`（默认端口 `8989`，环境变量 `MT_PORT` / `MT_API_TOKEN` / `MT_OFFLINE`）。
 
 ```toml
 [translation.engine]
-type = "MTranServer"       # 判别名固定为 MTranServer，不是 api
+type = "MTranServer"       # 可选值见上表
 
 [translation.engine.value]
 api_url = "http://127.0.0.1:8989"    # 末尾不要带 /（请求时拼接 /translate/batch）
 # token = "..."                      # 服务端设了 MT_API_TOKEN 时必填
-config = { max_retry = 20, target = "zh_cn" } # source 留空即 auto
+config = { max_retry = 20, target = "zh-CN" } # source 留空即 auto；语言码统一使用 BCP 47
 ```
 
-排障与语言码核对（MCT 默认 `zh_cn`，部分版本服务端要求 `zh-Hans`，务必先查）：
+排障与语言码核对（MCT 统一使用 BCP 47，如 `zh-CN`/`zh-TW`/`en-US`，由引擎适配层转换）：
 
 ```bash
 curl http://127.0.0.1:8989/health

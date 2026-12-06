@@ -47,7 +47,7 @@ description: >
 ### 2. 初始化项目
 
 ```bash
-mct project init <项目名> --from <地图目录> [--translation-engine=(ai|api)] [-D <父目录>]
+mct project init <项目名> --from <地图目录> [--translation-engine=(ai|mt_tran_server|google|ajax_google|microsoft|azure|baidu|alibaba|youdao|deepl)] [-D <父目录>]
 ```
 
 - 项目目录需持久化维护（包含 `mappings.json` / `terms.json`），不要建在临时目录。

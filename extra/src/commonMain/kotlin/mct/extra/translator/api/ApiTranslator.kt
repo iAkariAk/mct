@@ -4,6 +4,8 @@ import arrow.core.Option
 import arrow.core.raise.Raise
 import arrow.core.raise.context.raise
 import arrow.fx.coroutines.parMap
+import io.ktor.client.*
+import io.ktor.client.plugins.*
 import io.ktor.utils.io.*
 import kotlinx.coroutines.flow.*
 import mct.Env
@@ -79,6 +81,10 @@ sealed class TranslationApi(protected val maxRetry: Int, val from: String?, val 
                 if (e is CancellationException) {
                     throw e
                 }
+                if (e.isNonRetryableHttpError()) {
+                    logger.error { "Not retrying because ${e.message}" }
+                    raise(ApiTranslationError.NotRetryable(e))
+                }
                 logger.error { "Retry because ${e.message}" }
                 exceptions.add(e)
             }
@@ -86,6 +92,28 @@ sealed class TranslationApi(protected val maxRetry: Int, val from: String?, val 
         raise(ApiTranslationError.RetryTooMuch(maxRetry, exceptions))
     }
 }
+
+context(_: Raise<ApiTranslationError>)
+internal suspend fun <T> HttpClient.requestTranslation(block: suspend HttpClient.() -> T): T =
+    try {
+        block()
+    } catch (e: ResponseException) {
+        val status = e.response.status.value
+        when {
+            status == 429 || status >= 500 -> throw e
+            status == 401 -> raise(ApiTranslationError.InvalidApiKey(e.message ?: "HTTP 401"))
+            status == 403 -> raise(ApiTranslationError.Prohibited(e.message ?: "HTTP 403"))
+            else -> raise(ApiTranslationError.ApiError(status.toString(), e.message ?: "HTTP $status"))
+        }
+    }
+
+private fun Exception.isNonRetryableHttpError(): Boolean =
+    this is ResponseException &&
+            response.status.value !in setOf(408, 429) &&
+            response.status.value < 500
+
+context(_: Raise<ApiTranslationError>, _: LoggerHolder)
+suspend fun TranslationApi.translate(vararg texts: String): List<String> = translate(texts.asList())
 
 context(_: Raise<ApiTranslationError>, _: LoggerHolder)
 suspend fun TranslationApi.translate(texts: List<String>): List<String> = when (this) {

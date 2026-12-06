@@ -18,8 +18,7 @@ import mct.extra.translator.OnTranslationCancel
 import mct.extra.translator.TranslationError
 import mct.extra.translator.Translator
 import mct.extra.translator.ai.*
-import mct.extra.translator.api.ApiTranslator
-import mct.extra.translator.api.MTranServerTranslation
+import mct.extra.translator.api.*
 import mct.extra.translator.translate
 import mct.gui.model.*
 import mct.gui.platform.ioDispatcher
@@ -171,8 +170,13 @@ suspend fun runTranslation(
 
     when (engine) {
         TranslationEngine.Ai -> Unit
-        TranslationEngine.Api -> if (api.url.isBlank() || api.targetLanguage.isBlank()) {
-            env.logger.error { "API 翻译需要填写服务地址与目标语言代码" }
+        TranslationEngine.Api -> if (
+            api.targetLanguage.isBlank() ||
+            (api.kind.requiresUrl && api.url.isBlank()) ||
+            (api.kind.requiresToken && api.token.isBlank()) ||
+            (api.kind.requiresAppId && api.appId.isBlank())
+        ) {
+            env.logger.error { "API 翻译缺少必要配置" }
             return
         }
     }
@@ -202,17 +206,83 @@ suspend fun runTranslation(
             )
         }
 
-        TranslationEngine.Api -> when (api.kind) {
-            TranslationApiKind.MTranServer -> ApiTranslator(
-                MTranServerTranslation(
-                    apiUrl = api.url,
+        TranslationEngine.Api -> {
+            val maxRetry = api.maxRetry.toIntOrNull()?.coerceAtLeast(1) ?: Translator.MAX_RETRY_COUNT
+            val source = api.sourceLanguage.ifBlank { null }
+            val url = api.url.ifBlank { api.kind.defaultUrl.orEmpty() }.trimEnd('/')
+            val apiTranslator = when (api.kind) {
+                TranslationApiKind.MTranServer -> MTranServerTranslation(
+                    apiUrl = url,
                     token = api.token.ifBlank { null },
-                    maxRetry = api.maxRetry.toIntOrNull()?.coerceAtLeast(1) ?: Translator.MAX_RETRY_COUNT,
-                    sourceLanguage = api.sourceLanguage.ifBlank { null },
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
                     targetLanguage = api.targetLanguage,
-                ),
-                env,
-            )
+                )
+
+                TranslationApiKind.Google -> GoogleTranslation(
+                    apiKey = api.token,
+                    apiUrl = url,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.AjaxGoogle -> AjaxGoogleTranslation(
+                    apiUrl = url,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.Microsoft -> MicrosoftTranslation(
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.Azure -> AzureTranslation(
+                    subscriptionKey = api.token,
+                    region = api.region.ifBlank { null },
+                    apiUrl = url,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.DeepL -> DeeplTranslation(
+                    authKey = api.token,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.Youdao -> YoudaoTranslation(
+                    appId = api.appId,
+                    appKey = api.token,
+                    apiUrl = url,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.Baidu -> BaiduTranslation(
+                    appId = api.appId,
+                    appKey = api.token,
+                    apiUrl = url,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+
+                TranslationApiKind.Alibaba -> AlibabaTranslation(
+                    accessKeyId = api.appId,
+                    accessKeySecret = api.token,
+                    maxRetry = maxRetry,
+                    sourceLanguage = source,
+                    targetLanguage = api.targetLanguage,
+                )
+            }
+            ApiTranslator(apiTranslator, env)
         }
     }
 

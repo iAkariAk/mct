@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import mct.Logger
+import mct.extra.FAKE_UA
 import mct.util.Regex2
 import okio.Sink
 
@@ -62,7 +63,7 @@ internal fun parseMinecraftMapsId(html: String): String? =
     firstGroup(html, MCMAPS_MAP_ID)
 
 private val MAPS_HEADERS = Headers.build {
-    append(HttpHeaders.UserAgent, MapDownloader.UA)
+    append(HttpHeaders.UserAgent, FAKE_UA)
     append(HttpHeaders.Accept, "application/json, text/plain, */*")
     append(HttpHeaders.Referrer, "https://www.minecraftmaps.com/")
     append("X-Requested-With", "XMLHttpRequest")

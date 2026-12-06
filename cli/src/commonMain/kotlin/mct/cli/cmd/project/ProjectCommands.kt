@@ -72,15 +72,7 @@ private const val CEXT_REPLACEMENTS = "cext_replacements.json"
 class ProjectCommands : SuspendingCliktCommand(name = "project") {
     init {
         subcommands(
-            Init(),
-            Update(),
-            Download(),
-            Check(),
-            Preprocessing(),
-            TermExtract(),
-            Translate(),
-            Build(),
-            AssemblePatch()
+            Init(), Update(), Download(), Check(), Preprocessing(), TermExtract(), Translate(), Build(), AssemblePatch()
         )
     }
 
@@ -94,7 +86,9 @@ private class Init : BaseCommand(name = "init") {
     val projectDir by option("--project-dir", "-D").path().default(Path.CURRENT_PATH)
     val mapDir by option("--from", help = "The path to your map").path().required()
 
-    val translationEngine by option("--translation-engine").choice("ai", "api").default("ai")
+    val translationEngine by option("--translation-engine").choice(
+        "ai", "mt_tran_server", "google", "ajax_google", "microsoft", "azure", "baidu", "alibaba", "youdao", "deepl"
+    ).default("ai")
 
     context(_: Raise<MCTError>)
     override suspend fun App() {
@@ -121,13 +115,20 @@ private class Init : BaseCommand(name = "init") {
         }
         ProjectConfigDefaults.translateEngine = when (translationEngine) {
             "ai" -> TranslationEngine.AI
-            "api" -> TranslationEngine.Api.MTranServer.Default
+            "mt_tran_server" -> TranslationEngine.Api.MTranServer.Default
+            "google" -> TranslationEngine.Api.Google.Default
+            "ajax_google" -> TranslationEngine.Api.AjaxGoogle.Default
+            "microsoft" -> TranslationEngine.Api.Microsoft.Default
+            "azure" -> TranslationEngine.Api.Azure.Default
+            "baidu" -> TranslationEngine.Api.Baidu.Default
+            "alibaba" -> TranslationEngine.Api.Alibaba.Default
+            "youdao" -> TranslationEngine.Api.Youdao.Default
+            "deepl" -> TranslationEngine.Api.Deepl.Default
             else -> unreachable
         }
         val workspace = MCTWorkspace(srcTarget, env)
         val config = ProjectConfig(
-            name = projectName,
-            dataVersion = workspace.dataVersion
+            name = projectName, dataVersion = workspace.dataVersion
         )
         (projectDir / "mct.toml").writeToml(config)
         printlnGreen("Project '$projectName' created at $projectDir")
@@ -197,10 +198,9 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
     fun ensureExtracted() {
         ensureMapProvided()
         enforce(
-            fs.exists(regionExtractionFile)
-                    || fs.exists(datapackExtractionFile)
-                    || fs.exists(cextExtractionFile)
-                    || fs.exists(poolFile)
+            fs.exists(regionExtractionFile) || fs.exists(datapackExtractionFile) || fs.exists(cextExtractionFile) || fs.exists(
+                poolFile
+            )
         ) {
             "No extractions found in cache. Run `project update` first."
         }
@@ -377,11 +377,9 @@ private class Download : ProjectCommand("download", "Download the map from `sour
 
     private fun locateWorldDir(fs: FileSystem, origin: Path = Path.ROOT): Path? {
         val files = fs.list(origin)
-        if (files.any { it.name == "level.dat" })
-            return origin
+        if (files.any { it.name == "level.dat" }) return origin
 
-        return files.asSequence()
-            .filter { fs.metadata(it).isDirectory }.firstNotNullOfOrNull { locateWorldDir(fs, it) }
+        return files.asSequence().filter { fs.metadata(it).isDirectory }.firstNotNullOfOrNull { locateWorldDir(fs, it) }
     }
 }
 
@@ -441,9 +439,7 @@ private class TermExtract : ProjectCommand("term", "Extract terms via AI") {
                 literatureStyle = ai.literatureStyle,
                 mapInfo = projectConfig.mapInfo,
                 extraPrompts = ai.extraPrompts,
-            ),
-            tokenThreshold = ai.tokenThreshold,
-            concurrency = projectConfig.translation.concurrency
+            ), tokenThreshold = ai.tokenThreshold, concurrency = projectConfig.translation.concurrency
         )
 
         val output = registerLLMOutput()
@@ -527,9 +523,7 @@ private class Translate : ProjectCommand("translate", "Translate extractions via
         val output = registerLLMOutput()
 
         val mapping = translator.translate(
-            extractionGroups,
-            existingMapping,
-            translation.concurrentByKind
+            extractionGroups, existingMapping, translation.concurrentByKind
         ) { terms, salvaged ->
             mappingFile.writeJson(existingMapping + salvaged, projectConfig.prettyJson)
             printlnGreen("Mapping saved to $mappingFile")
@@ -646,9 +640,7 @@ private class Build : ProjectCommand("build", "Build translated world") {
         } else {
             val preprocessing = preprocessingFile.readJson<PatchPreprocessing>()
             val [ordered, unordered] = buildWorkspace.applyPreprocessing(preprocessing)
-            val failures = merge(ordered, unordered)
-                .flowOn(Dispatchers.IO)
-                .toList()
+            val failures = merge(ordered, unordered).flowOn(Dispatchers.IO).toList()
                 .filterIsInstance<PreprocessingOperationResult.Failure>()
             if (failures.isEmpty()) {
                 printlnGreen("Preprocessed world.")
