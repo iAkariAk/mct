@@ -92,7 +92,7 @@ fun List<CommandPatternCase>.test() {
             }
             case.expectedExtractions?.let { expected ->
                 val actual = matches
-                if (expected.size != actual.size || expected.zip(actual).any { (expected, actual) ->
+                if (expected.size != actual.size || expected.zip(actual).any { [expected, actual] ->
                         !expected.matches(actual)
                     }
                 ) {
@@ -116,8 +116,6 @@ fun List<CommandPatternCase>.test() {
 
 
 class CommandExtractPatternTest : FreeSpec({
-
-
     /**
      * Creates a simple mock MCCommand for unit testing conditions.
      */
@@ -482,18 +480,24 @@ class CommandExtractPatternTest : FreeSpec({
                         "\"Filled chest\""
                     ),
                     commandContentCase(
-                        "replaceitem entity legacy dataTag",
-                        // https://minecraft.wiki/w/Commands/replaceitem?oldid=1143892
-                        // replaceitem entity <selector> <slot> <item> [amount] [data] [dataTag]
+                        "replaceitem entity legacy(before 1.13) dataTag",
                         """replaceitem entity @s slot.armor.head minecraft:skull 1 3 {display:{Name:"Head name"}}""",
                         "\"Head name\""
                     ),
                     commandContentCase(
-                        "replaceitem block legacy dataTag",
-                        // https://minecraft.wiki/w/Commands/replaceitem?oldid=1143892
-                        // replaceitem block <x> <y> <z> <slot> <item> [amount] [data] [dataTag]
+                        "replaceitem block legacy(before 1.13) dataTag",
                         """replaceitem block ~ ~1 ~ slot.container.0 minecraft:paper 1 0 {display:{Name:"Chest item"}}""",
                         "\"Chest item\""
+                    ),
+                    commandContentCase(
+                        "replaceitem entity legacy[1.13, 1.17) item stack",
+                        """replaceitem entity @p[tag=abc,nbt={SelectedItem:{id:"minecraft:sea_pickle",Count:2b}}] weapon.mainhand sea_pickle{display:{Name:"\"SomeText\""}} 1""",
+                        """"\"SomeText\"""""
+                    ),
+                    commandContentCase(
+                        "replaceitem block legacy[1.13, 1.17) item stack",
+                        """replaceitem block -1 170 -96 container.4 book{HerobrineBook:1b,display:{Lore:['{"text":"ABC","italic":"true","color":"dark_red"}']}}""",
+                        """['{"text":"ABC","italic":"true","color":"dark_red"}']"""
                     ),
                     commandContentCase(
                         "scoreboard players tag legacy dataTag",

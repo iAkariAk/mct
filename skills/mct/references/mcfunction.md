@@ -106,10 +106,12 @@
 | `give`（现代 / legacy） | with_size_in 2..3 / 3..5 | `{2: item_stack}` / `{-1: snbt_entire}` | any / compound |
 | `setblock`（现代 / NBT&legacy） | with_size_in 4..5 / 4..7 | `{4: block_state}` / `{-1: snbt_entire}` | 对应模式 / compound |
 | `summon` | with_size 5 strict | `{5: snbt_entire}` | any |
-| `replaceitem` block / +replace mode | with_size 10 / 11 strict | `{10 / 11: with_info(json_str)}` | `cmd[1] == "block"` 且参数为 JSON |
-| `replaceitem` block（legacy） | with_size 9 strict | `{-1: snbt_entire}` | `cmd[1] == "block"` 且为 compound |
-| `replaceitem` entity / +replace mode | with_size 8 / 9 strict | `{8 / 9: with_info(json_str)}` | `cmd[1] == "entity"` 且参数为 JSON |
-| `replaceitem` entity（legacy） | with_size 7 strict | `{-1: snbt_entire}` | `cmd[1] == "entity"` 且为 compound |
+| `replaceitem` block / +replace mode（Bedrock 形态：槽位拆分 + components） | with_size 10 / 11 strict | `{10 / 11: with_info(json_str)}` | `cmd[1] == "block"` 且参数为 JSON |
+| `replaceitem` block（legacy，1.13 前） | with_size 9 strict | `{-1: snbt_entire}` | `cmd[1] == "block"` 且末参为 compound |
+| `replaceitem` block（1.13–1.16，单 `<slot>`） | with_size_in 6..7 | `{6: item_stack}` | `cmd[1] == "block"` |
+| `replaceitem` entity / +replace mode（Bedrock 形态：槽位拆分 + components） | with_size 8 / 9 strict | `{8 / 9: with_info(json_str)}` | `cmd[1] == "entity"` 且参数为 JSON |
+| `replaceitem` entity（legacy，1.13 前） | with_size 7 strict | `{-1: snbt_entire}` | `cmd[1] == "entity"` 且末参为 compound |
+| `replaceitem` entity（1.13–1.16，单 `<slot>`） | with_size_in 4..5 | `{4: item_stack}` | `cmd[1] == "entity"` |
 | `item`（17 条） | modify 5/7 strict；replace/fill/override from 9/11/13 strict；with 6..7 / 8..9 | `snbt_entire`（from/modify）或 `item_stack`（with） | modifier 非命名空间 ID |
 
 ## 二、物品组件（`--pattern-command-component`）

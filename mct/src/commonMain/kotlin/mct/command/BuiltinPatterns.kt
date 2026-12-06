@@ -522,25 +522,38 @@ val BuiltinCommandPatterns = PatternSet {
             }
         }
 
-        // legacy (Java Edition, until 1.13):
-        // https://minecraft.wiki/w/Commands/replaceitem?oldid=1143892
+        // legacy:
+        // until 1.13: https://minecraft.wiki/w/Commands/replaceitem?oldid=1143892
         // replaceitem entity <selector> <slot> <item> [amount] [data] [dataTag]
         // replaceitem block <x> <y> <z> <slot> <item> [amount] [data] [dataTag]
-        // `<slot>` is a single argument here (`slot.armor.head`, `slot.container.26`); 1.13 split it
-        // into `<slotType> <slotId>`, which is why the entity form has exactly 7 arguments.
-        // The `dataTag` argument was dropped in 1.13 and the command itself was replaced by
-        // `/item replace` in 1.17 (20w46a): https://minecraft.wiki/w/Commands/replaceitem
         WithSize(7, strict = true) then {
             Positions(-1 to ArgSelection.SnbtEntire) then {
-                Matches("legacy replaceitem entity") { cmd, arg ->
+                Matches("legacy(before 1.13) replaceitem entity") { cmd, arg ->
                     cmd[1].content == "entity" && arg.mayBeSnbtCompound()
                 }
             }
         }
         WithSize(9, strict = true) then {
             Positions(-1 to ArgSelection.SnbtEntire) then {
-                Matches("legacy replaceitem block") { cmd, arg ->
+                Matches("legacy(before 1.13) replaceitem block") { cmd, arg ->
                     cmd[1].content == "block" && arg.mayBeSnbtCompound()
+                }
+            }
+        }
+        // until 1.17: https://minecraft.wiki/w/Commands/replaceitem?oldid=1257749
+        // replaceitem entity <selector> <slot> <item> [amount]
+        // replaceitem block <x> <y> <z> <slot> <item> [amount]
+        WithSizeIn(4..5) then {
+            Positions(4 to ArgSelection.ItemStack) then {
+                Matches("legacy[1.13, 1.17) replaceitem entity") { cmd, arg ->
+                    cmd[1].content == "entity"
+                }
+            }
+        }
+        WithSizeIn(6..7) then {
+            Positions(6 to ArgSelection.ItemStack) then {
+                Matches("legacy[1.13, 1.17) replaceitem block") { cmd, arg ->
+                    cmd[1].content == "block"
                 }
             }
         }
