@@ -13,7 +13,7 @@ import mct.util.toRegex2
 data class CextPattern(
     @SerialName("opt_in")
     val optIn: List<CextBuiltinPattern> = emptyList(),
-    val customs: List<CextPatternEntry>
+    val customs: List<CextPatternEntry> = emptyList()
 ) {
     operator fun plus(other: CextPattern) = CextPattern(
         optIn = optIn + other.optIn,
