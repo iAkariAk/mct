@@ -91,7 +91,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: ${{ runner.os }}-konan-2.4.20
+          key: ${{ runner.os }}-konan
           restore-keys: |
             ${{ runner.os }}-konan-
 
