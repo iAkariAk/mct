@@ -14,14 +14,14 @@ fun String.evaluateEnvvar(): String = if (startsWith('@')) {
     envvar(name) ?: panic("Envvar $name don't exist.")
 } else this
 
-typealias EnvvarString = @Serializable(EnvvarStringSerializer::class) String
+typealias EnvvarString = @Serializable(EnvvarStringSerializer::class) Lazy<String>
 
-object EnvvarStringSerializer : KSerializer<String> {
+object EnvvarStringSerializer : KSerializer<Lazy<String>> {
     override val descriptor = PrimitiveSerialDescriptor("mct.cli.util.EnvvarString", PrimitiveKind.STRING)
 
-    override fun serialize(encoder: Encoder, value: String) {
-        encoder.encodeString(value)
+    override fun serialize(encoder: Encoder, value: Lazy<String>) {
+        encoder.encodeString(value.value)
     }
 
-    override fun deserialize(decoder: Decoder): String = decoder.decodeString().evaluateEnvvar()
+    override fun deserialize(decoder: Decoder): Lazy<String> = lazy { decoder.decodeString().evaluateEnvvar() }
 }

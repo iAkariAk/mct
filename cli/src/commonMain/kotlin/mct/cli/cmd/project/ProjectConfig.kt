@@ -20,17 +20,7 @@ import mct.extra.translator.ai.LLMTranslationPrompts
 import mct.extra.translator.ai.LLMTranslator
 import mct.extra.translator.ai.MapInfo
 import mct.extra.translator.ai.TermTable
-import mct.extra.translator.api.AjaxGoogleTranslation
-import mct.extra.translator.api.AlibabaTranslation
-import mct.extra.translator.api.ApiTranslator
-import mct.extra.translator.api.AzureTranslation
-import mct.extra.translator.api.BaiduTranslation
-import mct.extra.translator.api.DeeplTranslation
-import mct.extra.translator.api.GoogleTranslation
-import mct.extra.translator.api.MTranServerTranslation
-import mct.extra.translator.api.MicrosoftTranslation
-import mct.extra.translator.api.TranslationApi
-import mct.extra.translator.api.YoudaoTranslation
+import mct.extra.translator.api.*
 import mct.model.patch.PathKind
 import mct.nbt.BuiltinNbtPatterns
 import mct.pointer.DataPointerPattern
@@ -126,7 +116,7 @@ data class PatternsConfig(
     @TomlComments("Paths to cext pattern JSON files")
     val cext: List<String> = emptyList(),
 ) {
-    companion object {
+    companion {
         val Empty = PatternsConfig()
     }
 
@@ -221,7 +211,7 @@ sealed class TranslationEngine {
             @TomlComments("Target language code (BCP 47)")
             val target: String = "zh-CN",
         ) {
-            companion object {
+            companion {
                 val Default = ApiConfig()
             }
         }
@@ -244,7 +234,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = MTranServer()
             }
 
@@ -273,7 +263,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Google()
             }
 
@@ -306,7 +296,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = AjaxGoogle()
             }
 
@@ -327,7 +317,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Microsoft()
             }
 
@@ -354,7 +344,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Azure()
             }
 
@@ -380,7 +370,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Deepl()
             }
 
@@ -409,7 +399,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Youdao()
             }
 
@@ -440,7 +430,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Baidu()
             }
 
@@ -469,7 +459,7 @@ sealed class TranslationEngine {
             @TomlInlineTable
             override val config: ApiConfig = ApiConfig.Default,
         ) : Api() {
-            companion object {
+            companion {
                 val Default = Alibaba()
             }
 
@@ -505,7 +495,7 @@ data class TranslationConfig(
     @SerialName("concurrent_by_kind")
     val concurrentByKind: Boolean = false,
 ) {
-    companion object {
+    companion {
         val Default = TranslationConfig()
     }
 }
@@ -513,15 +503,18 @@ data class TranslationConfig(
 @Serializable
 @SerialName("ai")
 data class AIConfig(
+    @Suppress("PropertyName")
     @SerialName("api_url")
     @TomlComments("OpenAI-compatible API base URL (e.g. https://api.openai.com/v1/ or https://api.deepseek.com/v1/). Use @XXX to refer to your envvar.")
-    val apiUrl: EnvvarString = "https://api.openai.com/v1/",
+    val _apiUrl: EnvvarString = lazyOf("https://api.openai.com/v1/"),
 
+    @Suppress("PropertyName")
     @TomlComments("API access token. Use @XXX to refer to your envvar.")
-    val token: EnvvarString = "Token / API Key",
+    val _token: EnvvarString = lazyOf("Token / API Key"),
 
+    @Suppress("PropertyName")
     @TomlComments("Model name (e.g. gpt-5-luna, deepseek-flash). Use @XXX to refer to your envvar.")
-    val model: EnvvarString = "gpt-4o",
+    val _model: EnvvarString = lazyOf("gpt-4o"),
 
     @SerialName("use_stream_api")
     @TomlComments("Use streaming API (can resolve empty response issues on some providers; default: true)")
@@ -563,9 +556,13 @@ data class AIConfig(
     @SerialName("thinking_output")
     val enableThinkingOutput: Boolean = false,
 ) {
-    companion object {
+    companion {
         val Default = AIConfig()
     }
+
+    val apiUrl get() = _apiUrl.value
+    val token get() = _token.value
+    val model get() = _model.value
 }
 
 @Serializable
@@ -576,7 +573,7 @@ data class PatchConfig(
     @TomlComments("Kind of the created patch; `immediate` will evaluate the replacement groups immediately, `deferred` will evaluate that when apply the patch (default: immediate)")
     val kind: PathKind = Immediate,
 ) {
-    companion object {
+    companion {
         val Default = PatchConfig()
     }
 }
