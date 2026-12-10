@@ -9,6 +9,7 @@ import kotlinx.serialization.encoding.Encoder
 import okio.Path
 import okio.Path.Companion.toPath
 
+@Suppress("SERIALIZABLE_WITH_ON_TYPE_HAS_NO_EFFECT")
 typealias PathSerializable = @Serializable(PathSerializer::class) Path
 
 object PathSerializer : KSerializer<Path> {
