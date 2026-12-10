@@ -278,20 +278,20 @@ private fun ProjectAiGroup(editor: ProjectConfigEditor) {
             label = "AI 接口地址",
             hint = "ai.api_url — OpenAI 兼容的 API 地址（例如 https://api.openai.com/v1/ 或 https://api.deepseek.com/v1/）；可用 @XXX 引用同名环境变量",
             value = editor.aiApiUrl,
-            onValueChange = { value -> editor.updateAi { it.copy(apiUrl = value) } },
+            onValueChange = { value -> editor.updateAi { it.copy(envApiUrl = lazyOf(value)) } },
         )
         ConfigTextField(
             label = "API Token",
             hint = "ai.token — API 访问令牌；可用 @XXX 引用同名环境变量",
             value = editor.aiToken,
-            onValueChange = { value -> editor.updateAi { it.copy(token = value) } },
+            onValueChange = { value -> editor.updateAi { it.copy(envToken = lazyOf(value)) } },
             monospace = true,
         )
         ConfigTextField(
             label = "模型",
             hint = "ai.model — 模型名称（例如 gpt-5-luna、deepseek-flash）；可用 @XXX 引用同名环境变量",
             value = editor.aiModel,
-            onValueChange = { value -> editor.updateAi { it.copy(model = value) } },
+            onValueChange = { value -> editor.updateAi { it.copy(envModel = lazyOf(value)) } },
         )
         ConfigSwitchRow(
             label = "使用流式 API",

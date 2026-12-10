@@ -116,9 +116,9 @@ suspend fun readProjectConfig(projectDirectory: String): ProjectConfig = withCon
         ?: return@withContext config
     config.copy(
         ai = config.ai.copy(
-            apiUrl = raw.apiUrl ?: config.ai.apiUrl,
-            token = raw.token ?: config.ai.token,
-            model = raw.model ?: config.ai.model,
+            envApiUrl = lazyOf(raw.apiUrl ?: config.ai.apiUrl),
+            envToken = lazyOf(raw.token ?: config.ai.token),
+            envModel = lazyOf(raw.model ?: config.ai.model),
         ),
     )
 }

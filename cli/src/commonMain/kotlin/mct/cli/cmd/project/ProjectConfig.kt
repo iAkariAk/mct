@@ -503,18 +503,15 @@ data class TranslationConfig(
 @Serializable
 @SerialName("ai")
 data class AIConfig(
-    @Suppress("PropertyName")
     @SerialName("api_url")
     @TomlComments("OpenAI-compatible API base URL (e.g. https://api.openai.com/v1/ or https://api.deepseek.com/v1/). Use @XXX to refer to your envvar.")
-    val _apiUrl: EnvvarString = lazyOf("https://api.openai.com/v1/"),
+    val envApiUrl: EnvvarString = lazyOf("https://api.openai.com/v1/"),
 
-    @Suppress("PropertyName")
     @TomlComments("API access token. Use @XXX to refer to your envvar.")
-    val _token: EnvvarString = lazyOf("Token / API Key"),
+    val envToken: EnvvarString = lazyOf("Token / API Key"),
 
-    @Suppress("PropertyName")
     @TomlComments("Model name (e.g. gpt-5-luna, deepseek-flash). Use @XXX to refer to your envvar.")
-    val _model: EnvvarString = lazyOf("gpt-4o"),
+    val envModel: EnvvarString = lazyOf("gpt-4o"),
 
     @SerialName("use_stream_api")
     @TomlComments("Use streaming API (can resolve empty response issues on some providers; default: true)")
@@ -560,9 +557,9 @@ data class AIConfig(
         val Default = AIConfig()
     }
 
-    val apiUrl get() = _apiUrl.value
-    val token get() = _token.value
-    val model get() = _model.value
+    val apiUrl get() = envApiUrl.value
+    val token get() = envToken.value
+    val model get() = envModel.value
 }
 
 @Serializable
