@@ -56,5 +56,4 @@ include(
     "cli-jvm",
     "gui",
     "gui-android",
-//    "web"
 )
