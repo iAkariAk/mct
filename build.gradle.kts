@@ -1,3 +1,4 @@
+import nl.littlerobots.vcu.plugin.resolver.VersionSelectors
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.fus.internal.isCiBuild
 
@@ -66,5 +67,9 @@ subprojects {
             }
         }
     }
+}
+
+versionCatalogUpdate {
+    versionSelector(VersionSelectors.STABLE)
 }
 
