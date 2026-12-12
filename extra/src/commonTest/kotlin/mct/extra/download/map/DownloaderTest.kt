@@ -80,6 +80,10 @@ class DownloaderTest : FreeSpec({
             downloader("https://www.minecraftmaps.com/47828-a-fracture-in-time")
                 .shouldBeInstanceOf<MinecraftMaps>()
         }
+        "minecraft-mcworld" {
+            downloader("https://minecraft-mcworld.com/280057/")
+                .shouldBeInstanceOf<MinecraftMcWorld>()
+        }
         "crowdford" {
             downloader("https://www.crowdford.com/maps/bitfield").shouldBeInstanceOf<Crowdford>()
         }
@@ -248,6 +252,29 @@ class DownloaderTest : FreeSpec({
 
     "crowdford" {
         parseCrowdfordId("<a onclick=\"redirectDownload(119)\">x</a>") shouldBe "119"
+    }
+
+    "minecraft-mcworld" {
+        val page = "<div class=\"download-bt file-download\" " +
+                "onclick=\"download_bt_func(280057,0)\">ダウンロード<br>(zip)  [DL:187]</div>"
+        parseMcWorldDownload(page) shouldBe ("280057" to "0")
+        val multi = "<div class=\"download-bt file-download\" " +
+                "onclick=\"download_bt_func(278077,0)\">ダウンロード<br>(zip) [DL:480]</div>" +
+                "<div class=\"download-bt file-download-mc\" " +
+                "onclick=\"download_bt_func(278077,1)\">ダウンロード<br>(mcworld) [DL:2089]</div>" +
+                "<div class=\"download-bt file-else\" " +
+                "onclick = \"download_bt_func(278077,4)\">追加ファイル:<br>(zip) [DL:133]</div>"
+        parseMcWorldDownload(multi) shouldBe ("278077" to "0")
+        val additionalOnlyZip = "<div class=\"download-bt file-download-mc\" " +
+                "onclick=\"download_bt_func(278077,1)\">ダウンロード<br>(mcworld) [DL:2089]</div>" +
+                "<div class=\"download-bt file-else\" " +
+                "onclick=\"download_bt_func(278077,4)\">追加ファイル:<br>(zip) [DL:133]</div>"
+        parseMcWorldDownload(additionalOnlyZip) shouldBe ("278077" to "1")
+        val external = "<div class=\"download-bt link-download-mc\" " +
+                "onclick=\"download_bt_func(280779,3)\">ダウンロード(mcworld)  [DL:105]" +
+                "<br><span>移動先 https://drive.google.com/file/d/1/view</span></div>"
+        parseMcWorldDownload(external) shouldBe ("280779" to "3")
+        parseMcWorldDownload("<div></div>") shouldBe null
     }
 
     "getuploader" {

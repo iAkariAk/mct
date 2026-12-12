@@ -103,6 +103,7 @@ private val factories = buildMap {
         DirectFile.Factory,
         ShortLink.Factory,
         MinecraftMaps.Factory,
+        MinecraftMcWorld.Factory,
         Crowdford.Factory,
         PlanetMinecraft.Factory,
         CurseForge.Factory,
