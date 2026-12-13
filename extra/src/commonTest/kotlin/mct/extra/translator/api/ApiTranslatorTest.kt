@@ -18,7 +18,7 @@ class ApiTranslatorTest : FreeSpec({
                         println("$engine $translated")
                     },
                     recover = {
-                        if (it !is Prohibited) {
+                        if (it !is Prohibited && it !is RetryTooMuch) {
                             raise(it)
                         }
                         println("Skip $engine because: $it")

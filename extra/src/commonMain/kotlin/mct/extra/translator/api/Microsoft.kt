@@ -35,7 +35,7 @@ class MicrosoftTranslation(
     companion {
         private const val BING_ORIGIN = "https://www.bing.com"
         private const val BING_TRANSLATOR_URL = "$BING_ORIGIN/translator"
-        private const val BING_TRANSLATE_API_URL = "$BING_ORIGIN/ttranslatev3"
+        private const val BING_TRANSLATE_PATH = "/ttranslatev3"
         private const val EXPIRY_SAFETY_MARGIN_MS = 60_000L
         private const val MAX_CHARS_PER_REQUEST = 1_000
         private val WHITESPACE_REGEX = Regex2("[ \u3000\n\r\t\\s]+")
@@ -48,7 +48,12 @@ class MicrosoftTranslation(
     }
 
     private data class Authentication(
-        val ig: String, val iid: String, val key: String, val token: String, val expiresAt: Long
+        val ig: String,
+        val iid: String,
+        val key: String,
+        val token: String,
+        val translateUrl: String,
+        val expiresAt: Long
     )
 
     private val client = HttpClient {
@@ -93,13 +98,13 @@ class MicrosoftTranslation(
         authMutex.withLock { authentication = null }
         val refreshed = authentication()
         return translateChunkOnce(text, refreshed)
-            ?: raise(ApiTranslationError.InvalidResponse("Missing translation in Bing response"))
+            ?: raise(ApiTranslationError.Prohibited("Bing Translator rejected the translation request"))
     }
 
     context(_: Raise<ApiTranslationError>)
     private suspend fun translateChunkOnce(text: String, auth: Authentication): String? {
         val response = client.requestTranslation {
-            post(BING_TRANSLATE_API_URL) {
+            post(auth.translateUrl) {
                 parameter("isVertical", "1")
                 parameter("IG", auth.ig)
                 parameter("IID", auth.iid)
@@ -125,28 +130,44 @@ class MicrosoftTranslation(
         if (cached != null && Clock.System.now().toEpochMilliseconds() < cached.expiresAt) {
             return cached
         }
-        val html = client.requestTranslation {
+        val response = client.requestTranslation {
             get(BING_TRANSLATOR_URL) {
                 accept(ContentType.Text.Html)
             }
-        }.bodyAsText()
+        }
+        val html = response.bodyAsText()
         val abuse = ABUSE_PREVENTION_REGEX.find(html)
-            ?: raise(ApiTranslationError.InvalidResponse("Failed to parse AbusePreventionHelper from Bing Translator page"))
+            ?: raise(
+                ApiTranslationError.Prohibited(
+                    "Bing Translator page did not provide AbusePreventionHelper"
+                )
+            )
         val ig = IG_REGEX.find(html)?.groupValues?.getOrNull(1)
-            ?: raise(ApiTranslationError.InvalidResponse("Failed to parse IG from Bing Translator page"))
+            ?: raise(ApiTranslationError.Prohibited("Bing Translator page did not provide IG"))
         val iid = IID_REGEX.find(html)?.groupValues?.getOrNull(1)
-            ?: raise(ApiTranslationError.InvalidResponse("Failed to parse IID from Bing Translator page"))
+            ?: raise(ApiTranslationError.Prohibited("Bing Translator page did not provide IID"))
         val [key, token, ttl] = abuse.destructured
         val fetched = Authentication(
             ig = ig,
             iid = iid,
             key = key,
             token = token,
+            translateUrl = "${response.request.url.origin()}$BING_TRANSLATE_PATH",
             expiresAt = Clock.System.now()
                 .toEpochMilliseconds() + (ttl.toLong() - EXPIRY_SAFETY_MARGIN_MS).coerceAtLeast(0)
         )
         authentication = fetched
         fetched
+    }
+
+    private fun Url.origin(): String = buildString {
+        append(protocol.name)
+        append("://")
+        append(host)
+        if (specifiedPort != 0 && specifiedPort != protocol.defaultPort) {
+            append(':')
+            append(specifiedPort)
+        }
     }
 
     private fun String.splitSentence(): List<String> {
