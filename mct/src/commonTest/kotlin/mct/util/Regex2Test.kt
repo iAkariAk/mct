@@ -81,4 +81,58 @@ class Regex2Test : FreeSpec({
 
         first!!.next()?.range shouldBe (2..2)
     }
+
+    "split preserves empty parts and respects limits" {
+        for ((pattern, input, limit) in listOf(
+            Triple(",", "a,,", 0),
+            Triple(",", "", 0),
+            Triple(",", "a,b,c", 1),
+            Triple(",", "a,b,c", 2),
+            Triple("", "ab", 0),
+            Triple("$", "ab", 0),
+        )) {
+            val expected = Regex(pattern).split(input, limit)
+            val regex = Regex2(pattern)
+            regex.split(input, limit) shouldBe expected
+            regex.splitToSequence(input, limit).toList() shouldBe expected
+        }
+        shouldThrow<IllegalArgumentException> { Regex2(",").split("a", -1) }
+        shouldThrow<IllegalArgumentException> { Regex2(",").splitToSequence("a", -1) }
+    }
+
+    "invalid start indices fail immediately" {
+        val regex = Regex2("")
+        for (index in listOf(-1, 2)) {
+            shouldThrow<IndexOutOfBoundsException> { regex.find("a", index) }
+            shouldThrow<IndexOutOfBoundsException> { regex.findAll("a", index) }
+            shouldThrow<IndexOutOfBoundsException> { regex.matchAt("a", index) }
+            shouldThrow<IndexOutOfBoundsException> { regex.matchesAt("a", index) }
+        }
+        regex.matchesAt("a", 1) shouldBe true
+    }
+
+    "unicode zero-width matches advance past supplementary characters" {
+        Regex2("(?=\\p{So})|$").findAll("\uD83D\uDE00").take(3).map { it.range.first }.toList() shouldBe
+                listOf(0, 2)
+    }
+
+    "iterators and nested searches keep separate cursors" {
+        val regex = Regex2("a")
+        val matches = regex.findAll("a a")
+        val a = matches.iterator()
+        val b = matches.iterator()
+        a.next().range.first shouldBe 0
+        b.next().range.first shouldBe 0
+        a.next().range.first shouldBe 2
+        b.next().range.first shouldBe 2
+        regex.replace("a a") { regex.find("aaa", 2)!!.value.uppercase() } shouldBe "A A"
+    }
+
+    "options reflect the compiled pattern after caller mutation" {
+        val options = mutableSetOf(RegexOption.IGNORE_CASE)
+        val regex = Regex2("a", options)
+        options.clear()
+        regex.options shouldBe setOf(RegexOption.IGNORE_CASE)
+        regex.matches("A") shouldBe true
+    }
 })

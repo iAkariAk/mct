@@ -30,22 +30,12 @@ actual val MatchResult2.groups2: MatchGroupCollection2
 
 actual class Regex2 actual constructor(
     @Language("RegExp") pattern: String,
-    actual val options: Set<RegexOption>,
+    options: Set<RegexOption>,
 ) {
-    /**
-     * The caller's pattern, reported verbatim by [toString].
-     */
-    actual val pattern: String = pattern
-
-    /**
-     * [pattern] after `LITERAL`/`COMMENTS` translation: what actually gets compiled.
-     *
-     * The JVM hands these options to its own engine, JS has no equivalent, so they are applied to the
-     * text before it reaches `RegExp`.
-     */
-    private val compiledPattern = translatePattern(pattern, options)
-    private val flags = buildFlags(compiledPattern, options)
-    private val nonGlobalFlagString = nonGlobalFlags(compiledPattern, options)
+    actual val pattern = pattern
+    actual val options = options.toSet()
+    private val compiledPattern = translatePattern(pattern, this.options)
+    private val flags = buildFlags(compiledPattern, this.options)
 
     /**
      * Whole-input match: `^(?:p)(?![\s\S])`.
@@ -60,58 +50,71 @@ actual class Regex2 actual constructor(
 
     private val namedGroupIndices = namedGroupIndices(compiledPattern)
 
-    // Cached regexes: `matches`/`find`/… sit in the extraction hot loop and rebuilding a `RegExp`
-    // recompiles the pattern every time. The iterating members (`findAll`, `split`,
-    // `replace(transform)`) keep a private instance instead, because they hold `lastIndex` across a
-    // lazy sequence that a caller can pause and resume.
-    private val singleRegex: RegExp by lazy { RegExp(compiledPattern, flags) }
-    private val singleNonGlobalRegex: RegExp by lazy { RegExp(compiledPattern, nonGlobalFlagString) }
-    private val anchoredRegex: RegExp by lazy { RegExp(anchoredPattern, flags) }
+    // Every exec restores its own cursor, including after a suspended sequence or a nested replace.
+    private val singleRegex = RegExp(compiledPattern, flags)
+    private val anchoredRegex by lazy { RegExp(anchoredPattern, flags) }
+    private val stickyRegex by lazy { RegExp(compiledPattern, flags.replace('g', 'y')) }
 
     actual constructor(@Language("RegExp") pattern: String) : this(pattern, emptySet())
     actual constructor(@Language("RegExp") pattern: String, option: RegexOption) : this(pattern, setOf(option))
 
-    actual infix fun matches(input: CharSequence): Boolean {
-        val str = input.toString()
-        val m = anchoredRegex.withLastIndex(0).exec(str) ?: return false
-        // `^` under `MULTILINE` can also match at a later line start; only index 0 is a whole match.
-        return m.index == 0
-    }
+    actual infix fun matches(input: CharSequence): Boolean =
+        anchoredRegex.withLastIndex(0).exec(input.toString())?.index == 0
 
     actual fun containsMatchIn(input: CharSequence): Boolean =
         singleRegex.withLastIndex(0).test(input.toString())
 
     actual fun find(input: CharSequence, startIndex: Int): MatchResult2? {
-        val str = input.toString()
-        val m = singleRegex.withLastIndex(startIndex).exec(str) ?: return null
-        return matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices)
+        checkIndex(input, startIndex)
+        return findFrom(input.toString(), startIndex)
     }
 
-    actual fun findAll(input: CharSequence, startIndex: Int): Sequence<MatchResult2> = sequence {
-        val regex = RegExp(compiledPattern, flags)
-        regex.lastIndex = startIndex
-        val str = input.toString()
-        while (true) {
-            val m = regex.exec(str) ?: break
-            yield(matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices))
-            advanceAfterEmptyMatch(regex, m)
-        }
+    private fun findFrom(input: String, index: Int): Result? {
+        if (index > input.length) return null
+        val match = singleRegex.withLastIndex(index).exec(input) ?: return null
+        // Unicode RegExp may rewind a cursor inside a surrogate pair.
+        if (match.index < index) return findFrom(input, index + 1)
+        return Result(match, input)
+    }
+
+    actual fun findAll(input: CharSequence, startIndex: Int): Sequence<MatchResult2> {
+        checkIndex(input, startIndex)
+        return generateSequence({ findFrom(input.toString(), startIndex) }) { it.next() }
     }
 
     actual fun matchEntire(input: CharSequence): MatchResult2? {
         val str = input.toString()
-        val m = anchoredRegex.withLastIndex(0).exec(str) ?: return null
-        if (m.index != 0) return null
-        return matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices)
+        val match = anchoredRegex.withLastIndex(0).exec(str) ?: return null
+        return if (match.index == 0) Result(match, str) else null
     }
 
     actual fun matchAt(input: CharSequence, index: Int): MatchResult2? {
+        checkIndex(input, index)
         val str = input.toString()
-        val m = singleRegex.withLastIndex(index).exec(str) ?: return null
-        return if (m.index == index) matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices) else null
+        val match = stickyRegex.withLastIndex(index).exec(str) ?: return null
+        return if (match.index == index) Result(match, str) else null
     }
 
-    actual fun matchesAt(input: CharSequence, index: Int): Boolean = matchAt(input, index) != null
+    actual fun matchesAt(input: CharSequence, index: Int): Boolean {
+        checkIndex(input, index)
+        return stickyRegex.withLastIndex(index).exec(input.toString())?.index == index
+    }
+
+    private inner class Result(private val match: RegExpExecArray, private val input: String) : MatchResult2, HasGroups2 {
+        override val value = matchValue(match, 0)!!
+        override val range = match.index until match.index + value.length
+        override val groups by lazy { groupCollectionFrom(match) }
+        override val groups2 by lazy { groups2From(match, namedGroupIndices) }
+        override val groupValues by lazy { List(matchLength(match)) { matchValue(match, it).orEmpty() } }
+
+        override fun next(): Result? {
+            val end = range.last + 1
+            if (value.isNotEmpty()) return findFrom(input, end)
+            if (end == input.length) return null
+            val pair = 'u' in flags && input[end].isHighSurrogate() && input.getOrNull(end + 1)?.isLowSurrogate() == true
+            return findFrom(input, end + if (pair) 2 else 1)
+        }
+    }
 
     /**
      * Replace every match, expanding [replacement] the way the JVM does.
@@ -128,59 +131,44 @@ actual class Regex2 actual constructor(
 
     actual fun replaceFirst(input: CharSequence, replacement: String): String {
         val str = input.toString()
-        val m = singleNonGlobalRegex.withLastIndex(0).exec(str) ?: return str
-        val matched = matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices)
-        return str.substring(0, m.index) +
-                expandReplacement(replacement, matched) +
-                str.substring(m.index + (matchValue(m, 0)?.length ?: 0))
+        val match = findFrom(str, 0) ?: return str
+        return str.replaceRange(match.range, expandReplacement(replacement, match))
     }
 
-    actual fun split(input: CharSequence, limit: Int): List<String> {
-        val str = input.toString()
-        val regex = RegExp(compiledPattern, flags)
-        val result = mutableListOf<String>()
-        val maxSplits = if (limit <= 0) Int.MAX_VALUE else limit - 1
-        var lastEnd = 0
-        while (result.size < maxSplits) {
-            val m = regex.exec(str) ?: break
-            val mIndex = m.index
-            if (mIndex >= str.length) break
-            val mValue = matchValue(m, 0) ?: ""
-            result.add(str.substring(lastEnd, mIndex))
-            lastEnd = mIndex + mValue.length
-            // prevent infinite loop on zero-length matches
-            if (mValue.isEmpty()) {
-                if (regex.lastIndex <= lastEnd) regex.lastIndex = lastEnd + 1
+    actual fun split(input: CharSequence, limit: Int): List<String> =
+        splitToSequence(input, limit).toList()
+
+    actual fun splitToSequence(input: CharSequence, limit: Int): Sequence<String> {
+        require(limit >= 0) { "Limit must be non-negative, but was $limit" }
+        return sequence {
+            val str = input.toString()
+            var lastEnd = 0
+            var remaining = if (limit == 0) Int.MAX_VALUE else limit - 1
+            if (remaining > 0) {
+                for (match in findAll(str)) {
+                    yield(str.substring(lastEnd, match.range.first))
+                    lastEnd = match.range.last + 1
+                    if (--remaining == 0) break
+                }
             }
+            yield(str.substring(lastEnd))
         }
-        result.add(str.substring(lastEnd))
-        // `limit == 0` means "no limit", and Java drops the trailing empty strings in that case.
-        if (limit == 0) while (result.isNotEmpty() && result.last().isEmpty()) result.removeAt(result.size - 1)
-        return result
     }
-
-    actual fun splitToSequence(input: CharSequence, limit: Int): Sequence<String> =
-        split(input, limit).asSequence()
 
     actual override fun toString(): String = pattern
 
-    private fun replaceAll(
-        str: String,
-        transform: (MatchResult2) -> CharSequence,
-    ): String {
-        val regex = RegExp(compiledPattern, flags)
-        val sb = StringBuilder()
-        var lastEnd = 0
-        while (true) {
-            val m = regex.exec(str) ?: break
-            val value = matchValue(m, 0) ?: ""
-            sb.append(str, lastEnd, m.index)
-            sb.append(transform(matchResultFrom(m, compiledPattern, flags, str, namedGroupIndices)))
-            lastEnd = m.index + value.length
-            advanceAfterEmptyMatch(regex, m)
+    private fun replaceAll(str: String, transform: (MatchResult2) -> CharSequence): String {
+        var match = findFrom(str, 0) ?: return str
+        return buildString {
+            var lastEnd = 0
+            while (true) {
+                append(str, lastEnd, match.range.first)
+                append(transform(match))
+                lastEnd = match.range.last + 1
+                match = match.next() ?: break
+            }
+            append(str, lastEnd, str.length)
         }
-        sb.append(str.substring(lastEnd))
-        return sb.toString()
     }
 
     actual companion object {
@@ -221,7 +209,7 @@ private fun translatePattern(pattern: String, options: Set<RegexOption>): String
     if (RegexOption.LITERAL in options) return pattern.jsRegexEscape()
     var result = pattern
     if (RegexOption.COMMENTS in options) result = result.stripPatternComments()
-    if (RegexOption.UNIX_LINES in options) result = result.withUnixLines()
+    if (RegexOption.UNIX_LINES in options && RegexOption.DOT_MATCHES_ALL !in options) result = result.withUnixLines()
     return result
 }
 
@@ -292,8 +280,9 @@ private fun String.jsRegexEscape(): String = buildString {
     }
 }
 
-private fun nonGlobalFlags(pattern: String, options: Set<RegexOption>): String =
-    buildFlags(pattern, options).replace("g", "")
+private fun checkIndex(input: CharSequence, index: Int) {
+    if (index !in 0..input.length) throw IndexOutOfBoundsException("Index $index outside 0..${input.length}")
+}
 
 private fun RegExp.withLastIndex(index: Int): RegExp = apply { lastIndex = index }
 
@@ -306,8 +295,6 @@ private fun RegExp.withLastIndex(index: Int): RegExp = apply { lastIndex = index
  * is an `IndexOutOfBoundsException`, both as on the JVM.
  */
 private fun expandReplacement(replacement: String, match: MatchResult2): String = buildString {
-    val groups = match.groups
-    val lastGroup = groups.size - 1
     var i = 0
     while (i < replacement.length) {
         val c = replacement[i]
@@ -329,12 +316,13 @@ private fun expandReplacement(replacement: String, match: MatchResult2): String 
                         val end = replacement.indexOf('}', i + 2)
                         require(end >= 0) { "Named group reference is missing the closing brace" }
                         val name = replacement.substring(i + 2, end)
-                        (match as HasGroups2).groups2[name]?.value?.let { append(it) }
+                        match.groups2[name]?.value?.let { append(it) }
                         i = end + 1
                     }
 
                     else -> {
                         require(next.isDigit()) { "Illegal group reference" }
+                        val lastGroup = match.groupValues.lastIndex
                         var ref = next - '0'
                         var j = i + 2
                         while (j < replacement.length && replacement[j].isDigit() &&
@@ -361,63 +349,20 @@ private fun expandReplacement(replacement: String, match: MatchResult2): String 
     }
 }
 
-private fun matchResultFrom(
-    match: RegExpExecArray,
-    pattern: String,
-    flags: String,
-    input: String,
-    namedGroupIndices: Map<String, Int>,
-): MatchResult2 {
-    val value = matchValue(match, 0) ?: ""
-    val start: Int = match.index
-    val groups = groupCollectionFrom(match)
-    val groups2 = groups2From(match, namedGroupIndices)
-    return object : MatchResult2, HasGroups2 {
-        override val range: IntRange = IntRange(start, start + value.length - 1)
-        override val value: String = value
-        override val groups: MatchGroupCollection = groups
-        override val groupValues: List<String> =
-            (0 until matchLength(match)).map { i -> matchValue(match, i) ?: "" }
-
-        override fun next(): MatchResult? {
-            val regex = RegExp(pattern, flags)
-            regex.lastIndex = nextMatchIndex(match)
-            val m = regex.exec(input) ?: return null
-            return matchResultFrom(m, pattern, flags, input, namedGroupIndices)
-        }
-
-        override val groups2: MatchGroupCollection2 = groups2
-    }
-}
-
 private fun groupCollectionFrom(match: RegExpExecArray): MatchGroupCollection {
-    val groups = mutableListOf<MatchGroup?>()
-    val len = matchLength(match)
-    for (i in 0 until len) {
-        val value = matchValue(match, i)
-        groups.add(value?.let { MatchGroup(it, matchRange(match, i)) })
+    val items = List(matchLength(match)) { i ->
+        matchValue(match, i)?.let { MatchGroup(it, matchRange(match, i)) }
     }
-    val snapshot = groups.toList()
-    return object : MatchGroupCollection {
-        override val size: Int get() = snapshot.size
-        override fun get(index: Int): MatchGroup? = snapshot.getOrNull(index)
-        override fun isEmpty(): Boolean = snapshot.isEmpty()
-        override fun contains(element: MatchGroup?): Boolean = snapshot.contains(element)
-        override fun containsAll(elements: Collection<MatchGroup?>): Boolean = snapshot.containsAll(elements)
-        override fun iterator(): Iterator<MatchGroup?> = snapshot.iterator()
+    return object : AbstractCollection<MatchGroup?>(), MatchGroupCollection {
+        override val size: Int get() = items.size
+        override fun get(index: Int): MatchGroup? = items.getOrNull(index)
+        override fun iterator(): Iterator<MatchGroup?> = items.iterator()
     }
 }
 
 private fun groups2From(match: RegExpExecArray, namedGroupIndices: Map<String, Int>): MatchGroupCollection2 {
-    val items = mutableListOf<MatchGroup2?>()
-    val len = matchLength(match)
-    for (i in 0 until len) {
-        val v = matchValue(match, i)
-        if (v == null) {
-            items.add(null)
-            continue
-        }
-        items.add(MatchGroup2(v, matchRange(match, i)))
+    val items = List(matchLength(match)) { i ->
+        matchValue(match, i)?.let { MatchGroup2(it, matchRange(match, i)) }
     }
     return object : MatchGroupCollection2, AbstractCollection<MatchGroup2?>() {
         override val size: Int get() = items.size
@@ -435,7 +380,7 @@ private fun groups2From(match: RegExpExecArray, namedGroupIndices: Map<String, I
 private fun matchLength(match: RegExpExecArray): Int =
     js("match.length")
 
-private fun matchValue(match: RegExpExecArray, index: Int): String =
+private fun matchValue(match: RegExpExecArray, index: Int): String? =
     js("match[index] ?? null")
 
 private fun matchRange(match: RegExpExecArray, index: Int): IntRange {
@@ -449,14 +394,3 @@ private fun matchRangeStart(match: RegExpExecArray, index: Int): Int =
 
 private fun matchRangeEndExclusive(match: RegExpExecArray, index: Int): Int =
     js("match.indices[index][1]")
-
-private fun advanceAfterEmptyMatch(regex: RegExp, match: RegExpExecArray) {
-    if (matchValue(match, 0).isNullOrEmpty()) {
-        regex.lastIndex = match.index + 1
-    }
-}
-
-private fun nextMatchIndex(match: RegExpExecArray): Int {
-    val value = matchValue(match, 0) ?: ""
-    return match.index + value.length + if (value.isEmpty()) 1 else 0
-}

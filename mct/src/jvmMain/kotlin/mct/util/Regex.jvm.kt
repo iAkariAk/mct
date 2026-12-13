@@ -1,5 +1,7 @@
 package mct.util
 
+import org.intellij.lang.annotations.Language
+
 actual typealias MatchResult2 = MatchResult
 
 actual val MatchResult2.groups2 get(): MatchGroupCollection2 = groups as MatchNamedGroupCollection
@@ -8,15 +10,15 @@ actual typealias MatchGroup2 = MatchGroup
 actual typealias Destructured = MatchResult.Destructured
 
 actual class Regex2 actual constructor(
-    pattern: String,
-    actual val options: Set<RegexOption>,
+    @Language("RegExp") pattern: String,
+    options: Set<RegexOption>,
 ) {
-    private val inner: Regex = Regex(pattern, options)
+    actual val options = options.toSet()
+    private val inner = Regex(pattern, this.options)
+    actual val pattern: String get() = inner.pattern
 
-    actual val pattern: String = pattern
-
-    actual constructor(pattern: String) : this(pattern, emptySet())
-    actual constructor(pattern: String, option: RegexOption) : this(pattern, setOf(option))
+    actual constructor(@Language("RegExp") pattern: String) : this(pattern, emptySet())
+    actual constructor(@Language("RegExp") pattern: String, option: RegexOption) : this(pattern, setOf(option))
 
     actual infix fun matches(input: CharSequence) = inner matches input
     actual fun containsMatchIn(input: CharSequence) = inner.containsMatchIn(input)

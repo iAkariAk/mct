@@ -43,7 +43,7 @@ expect interface MatchResult2 {
 
 expect val MatchResult2.groups2: MatchGroupCollection2
 
-@Suppress("CAST_NEVER_SUCCEEDS")
+@Suppress("CAST_NEVER_SUCCEEDS", "EXTENSION_SHADOWED_BY_MEMBER")
 val MatchResult2.destructured: Destructured
     get() = (this as MatchResult).destructured as Destructured
 
