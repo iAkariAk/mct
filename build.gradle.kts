@@ -35,10 +35,8 @@ subprojects {
         kotlin.jvmToolchain(25)
         kotlin.compilerOptions {
             freeCompilerArgs.addAll(
-                "-Xcontext-parameters",
                 "-Xcollection-literals",
                 "-Xcontext-sensitive-resolution",
-                "-Xintrinsic-const-evaluation",
                 "-Xcompanion-blocks-and-extensions",
                 "-Xstrict-equality-for-structural-classes",
                 "-Xwarning-level=NOTHING_TO_INLINE:disabled,EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING:disabled"
