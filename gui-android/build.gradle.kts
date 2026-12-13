@@ -46,6 +46,7 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
+        freeCompilerArgs = listOf("-Xskip-prerelease-check")
     }
 }
 
