@@ -4,6 +4,7 @@ import arrow.core.raise.recover
 import io.kotest.assertions.arrow.core.shouldNotRaise
 import io.kotest.core.spec.style.FreeSpec
 import mct.Logger
+import mct.util.envvar
 
 class ApiTranslatorTest : FreeSpec({
     context(Logger.Console()) {
@@ -44,8 +45,8 @@ class ApiTranslatorTest : FreeSpec({
                 )
             )
         }
-
-        "Microsoft" {
+        val isCI = envvar("CI") != null
+        if (isCI) "Microsoft" { // IP ban
             testEngineShouldWork(
                 MicrosoftTranslation(
                     sourceLanguage = "auto",
