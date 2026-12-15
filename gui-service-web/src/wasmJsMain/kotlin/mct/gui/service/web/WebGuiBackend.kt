@@ -93,7 +93,7 @@ class WebGuiBackend(
     override suspend fun saveMap(path: String, mapFile: MapFile) =
         RpcInvocations.saveMap(SaveMapRequest(path, mapFile))
 
-    override suspend fun writeMapImage(path: String, bytes: ByteArray) =
+    override suspend fun writeBytes(path: String, bytes: ByteArray) =
         RpcInvocations.writeMapImage(WriteImageRequest(path, bytes))
 
     override suspend fun readBytes(path: String): ByteArray =

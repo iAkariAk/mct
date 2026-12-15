@@ -44,11 +44,12 @@ context(_: LoggerHolder)
 fun extractTextFromCommands(
     commandStr: String,
     patterns: MCTPattern = MCTPattern.Default,
+    useIntrinsic: Boolean = true,
 ): List<StringIndicesWithSyntaxFormat> {
     val commands = parseCommands(commandStr)
     val fromCommandPattern = commands.flatMap { command ->
         either {
-            extractTextFromCommand(command, patterns)
+            extractTextFromCommand(command, patterns, useIntrinsic)
         }.getOrElse {
             logger.error { "Skip $command due to ${it.message}" }
             emptyList()
@@ -118,10 +119,15 @@ internal fun extractTextFromCommand(
         .flatMap { pattern ->
             when (val selector = pattern.selector) {
                 is IndexSelector.Greedy -> {
+                    val start = selector.normalizePosition(command.args.size)
+                    if (selector.position != 0 && start !in 1..command.args.size) return@flatMap emptySequence()
                     val (relRange, absRange) = computeGreedyRange(command, selector)
+                    val content = command.raw.substring(relRange)
+                    val arg = MCCommand.Arg(absRange, content, relRange.offset(command.trimOffset))
+                    if (!pattern.postCondition.matches(command, arg)) return@flatMap emptySequence()
                     (ExtractedCommandSlice(
                         absRange,
-                        command.raw.substring(relRange),
+                        content,
                         null,
                         PlainStr
                     ) as StringIndicesWithSyntaxFormat).let(::sequenceOf)

@@ -342,11 +342,12 @@ fun ConfigPatternSlotField(
     modifier: Modifier = Modifier,
 ) {
     val paths = slot.paths.value
+    val type = mct.gui.model.MCTPatternSlot.valueOf(slot.slot.name)
     val picker = rememberOpenPathPicker(OpenFilter.Json) { path ->
         slot.addPath(path.replace('\\', '/'))
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             HoverHint("patterns.${slot.slot.key} — ${slot.slot.hint}", Modifier.weight(1f)) {
                 Text(
                     slot.slot.label,
@@ -365,10 +366,11 @@ fun ConfigPatternSlotField(
                 }
                 Switch(checked = slot.hasBuiltin.value, onCheckedChange = slot::setHasBuiltin)
             }
+            PatternEditButton(type, "", create = true) { slot.addPath(it.replace('\\', '/')) }
         }
         if (paths.isEmpty()) {
             Text(
-                "未指定规则文件，仅使用内置规则",
+                if (slot.slot.supportsBuiltin && slot.hasBuiltin.value) "仅使用内置规则" else "未添加规则文件",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -403,6 +405,13 @@ fun ConfigPatternSlotField(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.error,
                                     )
+                                }
+                            }
+                            val resolved = resolveProjectPath(projectDirectory, path)
+                            PatternEditButton(type, resolved) { saved ->
+                                if (saved != resolved) {
+                                    slot.replacePaths(paths.map { if (it == path) saved.replace('\\', '/') else it }
+                                        .distinct())
                                 }
                             }
                             IconButton(onClick = { slot.removePath(path) }) {

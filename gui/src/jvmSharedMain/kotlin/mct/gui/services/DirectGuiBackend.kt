@@ -236,7 +236,7 @@ class DirectGuiBackend(
         writeMapFile(path, mapFile)
     }
 
-    override suspend fun writeMapImage(path: String, bytes: ByteArray) {
+    override suspend fun writeBytes(path: String, bytes: ByteArray) {
         writeMapImageFile(path, bytes)
     }
 

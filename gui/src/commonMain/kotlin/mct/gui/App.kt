@@ -83,7 +83,9 @@ fun App(vm: AppViewModel, modifier: Modifier = Modifier) {
                 },
             ) { contentModifier ->
                 Box(contentModifier) {
-                    AppContent(vm)
+                    CompositionLocalProvider(mct.gui.components.LocalPatternBackend provides vm.backend) {
+                        AppContent(vm)
+                    }
                     SnackbarHost(
                         hostState = vm.snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter),

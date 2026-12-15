@@ -11,7 +11,7 @@ import mct.command.CommandExtractPattern
 import mct.command.CommandRegexPattern
 import mct.command.GroupInfo
 import mct.command.IndexSelector
-import mct.gui.service.PatternNode
+import mct.gui.service.*
 import mct.model.patch.FormatKind
 import mct.pointer.DataPointerPattern
 import mct.util.toRegex2
@@ -19,6 +19,78 @@ import mct.command.PostCondition.Companion as Post
 import mct.command.PreCondition.Companion as Pre
 
 class PatternPreviewTest : FunSpec({
+    test("nested draft conditions filter the whole greedy slice and tolerate missing arguments") {
+        val source = """[{
+            "command":"say",
+            "pre":{"type":"and","conditions":[{"type":"with_size_in","range":[1,3]},
+                {"type":"none","conditions":[{"type":"regex","regex":"blocked"}]}]},
+            "selector":{"type":"greedy","position":1},
+            "post":{"type":"or","conditions":[{"type":"at","position":3,"condition":{"type":"equal","content":"ok"}},
+                {"type":"and","conditions":[{"type":"equal","content":"hello world"},
+                    {"type":"at","position":-1,"condition":{"type":"equal","content":"world"}}]}]}
+        }]"""
+        val samples = listOf("say hello world", "say nope", "say a b ok", "say blocked b ok", "say", "say a b ok d")
+        samples.map { PatternSlot.Command.tryDraft(source, it).map { hit -> hit.substringAfter('\n') } } shouldBe
+                listOf(listOf("hello world"), emptyList(), listOf("a b ok"), emptyList(), emptyList(), emptyList())
+    }
+
+    test("invalid nested conditions are rejected before saving") {
+        val cases = listOf(
+            """{"type":"or","conditions":[]}""",
+            """{"type":"at","position":0,"condition":{"type":"any"}}""",
+            """{"type":"none","conditions":[{"type":"regex","regex":"["}]}""",
+        )
+        cases.map { post ->
+            val source =
+                """{"command":"say","pre":{"type":"any"},"selector":{"type":"greedy","position":1},"post":$post}"""
+            runCatching { PatternSlot.Command.previewRule(Json.parseToJsonElement(source)) }.isFailure
+        } shouldBe listOf(true, true, true)
+    }
+
+    test("all draft types match their sample without writing a file") {
+        val failures = PatternSlot.entries.mapNotNull { slot ->
+            val sample = when (slot) {
+                PatternSlot.Command, PatternSlot.CommandRegex -> "say hello"
+                PatternSlot.Cext -> "level.dat"
+                PatternSlot.CommandComponent -> "custom_name"
+                else -> ">#Name"
+            }
+            runCatching {
+                val doc = PatternDocument(slot, null)
+                slot.tryDraft(doc.encode(listOf(slot.newRule())), sample).isNotEmpty() shouldBe true
+            }.exceptionOrNull()?.let { "$slot · ${it.message}" }
+        }
+        failures shouldBe emptyList()
+    }
+
+    test("editing customs preserves Cext presets, unknown keys and rule order") {
+        val source =
+            """{"opt_in":[{"type":"level_dat"}],"extra":42,"customs":[{"select":"a","kind":{"type":"snbt"}}]}"""
+        val doc = PatternDocument(PatternSlot.Cext, source)
+        val rows = listOf(PatternSlot.Cext.newRule()) + doc.rules
+        val output = doc.encode(rows)
+        val reopened = PatternDocument(PatternSlot.Cext, output)
+        reopened.presets shouldBe doc.presets
+        reopened.rules shouldBe rows
+        output.contains("\"extra\": 42") shouldBe true
+    }
+
+    test("all editor templates decode and render with their rule layout") {
+        val failures = PatternSlot.entries.mapNotNull { slot ->
+            runCatching {
+                val node = slot.previewRule(slot.newRule())
+                node.layout shouldBe when (slot) {
+                    PatternSlot.Command -> PatternNode.Layout.Flow
+                    PatternSlot.CommandRegex -> PatternNode.Layout.Regex
+                    PatternSlot.CommandComponent -> PatternNode.Layout.Tree
+                    PatternSlot.Cext -> PatternNode.Layout.File
+                    else -> PatternNode.Layout.Path
+                }
+            }.exceptionOrNull()?.let { "$slot · ${it.message}" }
+        }
+        failures shouldBe emptyList()
+    }
+
     test("command branches and regex groups survive serialization in rule order") {
         val rule = CommandExtractPattern(
             "demo", Pre.Or(listOf(Pre.WithSize(2), Pre.Regex("foo"))),

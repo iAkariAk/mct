@@ -40,7 +40,9 @@ interface GuiBackend<T> {
     // Maps
     suspend fun loadMap(path: String): T
     suspend fun saveMap(path: String, mapFile: T)
-    suspend fun writeMapImage(path: String, bytes: ByteArray)
+    suspend fun writeMapImage(path: String, bytes: ByteArray) = writeBytes(path, bytes)
+
+    suspend fun writeBytes(path: String, bytes: ByteArray)
     suspend fun readBytes(path: String): ByteArray
 
     // Projects

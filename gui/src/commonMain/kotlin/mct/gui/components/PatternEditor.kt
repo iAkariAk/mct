@@ -135,6 +135,9 @@ private fun MCTPatternSlotCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (entry.path.isNotBlank()) StatusPill("自定义")
+                PatternEditButton(slot, entry.path) { path ->
+                    onEntryChange(entry.copy(path = path, filtering = true))
+                }
             }
             Text(
                 slot.description,

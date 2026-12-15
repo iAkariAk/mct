@@ -207,7 +207,10 @@ fun interface PostCondition {
         @Serializable
         @SerialName("at")
         data class At(val position: Int, val condition: PostCondition) : PostCondition {
-            override fun matches(command: MCCommand, arg: MCCommand.Arg) = condition.matches(command, command[position])
+            override fun matches(command: MCCommand, arg: MCCommand.Arg): Boolean {
+                val index = if (position < 0) command.args.size + position + 1 else position
+                return command.getOrNull(index)?.let { condition.matches(command, it) } ?: false
+            }
         }
 
         @Serializable
