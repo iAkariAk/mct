@@ -10,10 +10,7 @@ import mct.cext.extractByCext
 import mct.command.extractTextFromCommands
 import mct.dp.backfillDatapack
 import mct.dp.extractFromDatapack
-import mct.gui.service.ExtractRequest
-import mct.gui.service.ExtractSummary
-import mct.gui.service.PatternSlot
-import mct.gui.service.PatternSnapshot
+import mct.gui.service.*
 import mct.kit.TranslationMapping
 import mct.kit.TranslationPool
 import mct.kit.exportIntoPool
@@ -230,19 +227,10 @@ suspend fun exportSchema(kind: String, output: String, pretty: Boolean) {
 }
 
 context(_: EnvHolder)
-suspend fun inspectPattern(patterns: PatternSnapshot): String {
-    val pattern = composePattern(patterns)
-    fun layer(label: String, value: Any?): String = "$label: ${value ?: "不启用过滤（提取全部）"}"
+suspend fun inspectPattern(patterns: PatternSnapshot): List<PatternNode> {
+    val preview = composePattern(patterns).preview()
     logger.info { "已汇总生效规则" }
-    return listOf(
-        layer("Region NBT", pattern.nbt),
-        layer("MCJson", pattern.mcjson),
-        layer("Command", pattern.command),
-        layer("Command Data", pattern.commandData),
-        layer("Command Component", pattern.commandComponent),
-        layer("Command Regex", pattern.commandRegex),
-        layer("Cext", pattern.cext),
-    ).joinToString("\n")
+    return preview
 }
 
 context(_: EnvHolder)

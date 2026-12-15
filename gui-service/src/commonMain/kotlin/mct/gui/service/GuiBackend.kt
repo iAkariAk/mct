@@ -33,7 +33,7 @@ interface GuiBackend<T> {
     suspend fun replaceAll(request: ReplaceAllRequest)
     suspend fun exportSchema(request: ExportSchemaRequest)
     suspend fun testCommandPatterns(request: CommandTestRequest): String
-    suspend fun inspectPattern(request: PatternInspectRequest): String
+    suspend fun inspectPattern(request: PatternInspectRequest): List<PatternNode>
     suspend fun downloadOfficialLanguages(request: OfficialLangRequest)
     suspend fun combineOfficialLanguages(request: CombineLangRequest)
 

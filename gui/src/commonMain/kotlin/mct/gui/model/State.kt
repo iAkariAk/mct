@@ -352,7 +352,7 @@ data class ToolboxState(
     val componentFormat: ComponentFormat = ComponentFormat.Auto,
     val patternMode: RunMode = RunMode.Region,
     val patternPatterns: MCTPatternState = MCTPatternState(),
-    val patternResult: String = "",
+    val patternResult: List<mct.gui.service.PatternNode> = emptyList(),
     val officialSourceLanguage: String = "",
     val officialTargetLanguage: String = "",
     val officialMinecraftVersion: String = "latest",

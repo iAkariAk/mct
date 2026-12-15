@@ -45,7 +45,7 @@ object RpcInvocations {
     val replaceAll = RpcInvocation<ReplaceAllRequest, Unit>("toolbox.replace")
     val exportSchema = RpcInvocation<ExportSchemaRequest, Unit>("toolbox.schema")
     val testCommandPatterns = RpcInvocation<CommandTestRequest, String>("toolbox.command")
-    val inspectPattern = RpcInvocation<PatternInspectRequest, String>("toolbox.inspect")
+    val inspectPattern = RpcInvocation<PatternInspectRequest, List<PatternNode>>("toolbox.inspect")
     val downloadOfficialLanguages = RpcInvocation<OfficialLangRequest, Unit>("toolbox.lang.download")
     val combineOfficialLanguages = RpcInvocation<CombineLangRequest, Unit>("toolbox.lang.combine")
     val loadMap = RpcInvocation<String, MapFile>("map.load")

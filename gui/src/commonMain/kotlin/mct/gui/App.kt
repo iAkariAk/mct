@@ -175,10 +175,13 @@ private fun AppContent(vm: AppViewModel) {
                                     }
 
                                     ToolboxOperation.PatternInspect -> {
-                                        val dump = vm.backend.inspectPattern(
+                                        val preview = vm.backend.inspectPattern(
                                             PatternInspectRequest(state.patternPatterns.snapshot()),
                                         )
-                                        vm.toolboxState = vm.toolboxState.copy(patternResult = dump)
+                                        val current = vm.toolboxState
+                                        if (current.patternPatterns == state.patternPatterns && current.patternMode == state.patternMode) {
+                                            vm.toolboxState = current.copy(patternResult = preview)
+                                        }
                                     }
 
                                     // Preview derives its content from the field, so its branch is intentionally a no-op.

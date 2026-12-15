@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.yuroyami.kiteimage.compose.KiteImage
 import mct.gui.components.*
@@ -263,8 +262,7 @@ private fun ComponentPreviewFields(state: ToolboxState, update: Update) {
 @Composable
 private fun PatternInspectFields(state: ToolboxState, update: Update) {
     val onPatternsChange: (MCTPatternState) -> Unit = remember(update) {
-        // The dump belongs to the rules that produced it; keeping it across a rule change shows a stale result.
-        { patterns -> update { it.copy(patternPatterns = patterns, patternResult = "") } }
+        { patterns -> update { it.copy(patternPatterns = patterns, patternResult = emptyList()) } }
     }
 
     Text(
@@ -276,7 +274,7 @@ private fun PatternInspectFields(state: ToolboxState, update: Update) {
         entries = RunMode.entries,
         selected = state.patternMode,
         label = { it.label },
-        onSelected = { mode -> update { it.copy(patternMode = mode, patternResult = "") } },
+        onSelected = { mode -> update { it.copy(patternMode = mode, patternResult = emptyList()) } },
     )
     MCTPatternEditor(
         patterns = state.patternPatterns,
@@ -284,19 +282,7 @@ private fun PatternInspectFields(state: ToolboxState, update: Update) {
         slots = state.patternMode.patternSlots,
         title = "提取规则",
     )
-    ResultCard(visible = state.patternResult.isNotBlank()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Text(
-                state.patternResult,
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            )
-        }
-    }
+    if (state.patternResult.isNotEmpty()) PatternPreview(state.patternResult)
 }
 
 @Composable

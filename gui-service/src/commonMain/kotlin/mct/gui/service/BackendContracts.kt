@@ -143,6 +143,16 @@ data class ExportSchemaRequest(val kind: String, val output: String)
 data class PatternInspectRequest(val patterns: PatternSnapshot)
 
 @Serializable
+data class PatternNode(
+    val label: String,
+    val value: String = "",
+    val children: List<PatternNode> = emptyList(),
+    val layout: Layout = Layout.Tree,
+) {
+    enum class Layout { Tree, Section, Command, Flow, Regex, Group, Path, File }
+}
+
+@Serializable
 data class SaveMapRequest<T>(val path: String, val map: T)
 
 @Serializable

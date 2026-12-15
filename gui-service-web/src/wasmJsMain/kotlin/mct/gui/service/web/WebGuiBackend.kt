@@ -78,7 +78,7 @@ class WebGuiBackend(
     override suspend fun testCommandPatterns(request: CommandTestRequest): String =
         RpcInvocations.testCommandPatterns(request)
 
-    override suspend fun inspectPattern(request: PatternInspectRequest): String =
+    override suspend fun inspectPattern(request: PatternInspectRequest): List<PatternNode> =
         RpcInvocations.inspectPattern(request)
 
     override suspend fun downloadOfficialLanguages(request: OfficialLangRequest) =
