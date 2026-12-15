@@ -20,7 +20,7 @@ Applies to `gui/` (Compose Multiplatform, Material 3) and `gui-android/` (Androi
 - **Transparent service boundary**: UI code calls `GuiBackend` only; never postMessage/OPFS/RPC/file handles from a composable. `AppViewModel` creates the backend through `platform.createGuiBackend(...)`; events (log/progress/tokens/reasoning) arrive through `BackendEvent`.
 - Web: `GuiTheme(contentShape = RectangleShape)` (no rounded window surface); the shared top bar stays (no window controls).
 - `libs.kiteimage` / `libs.kiteimage.compose` are wasm-capable and live in `commonMain`; `mct`/`cli` still must not depend on them (`:mct` has native targets).
-- Desktop packaging: `desktopMain` depends only on `compose.desktop.currentOs`; `portableDesktopPlatforms` feeds `shadowJar` only. `skiko-awt-runtime-all` is excluded from desktop classpaths, and `shadowJar` strips `libskiko-macos-x64.dylib` and `skiko-windows-arm64.dll` (plus `.sha256`).
+- Desktop packaging: `desktopMain` uses the host Skiko runtime. Keep `libs.versions.skiko` aligned with Compose's `skiko-awt`. Only `shadowJar` adds other native runtimes via `portableDesktopPlatforms`. Desktop classpaths exclude `skiko-awt-runtime-all`, and `shadowJar` strips macOS x64 and Windows ARM64 libraries and checksums.
 - `gui-android`: uses `com.android.application` with AGP 9 built-in Kotlin (**do not** apply `org.jetbrains.kotlin.android`), `applicationId` `io.github.iakariak.mct`, `minSdk = 26` (Mordant JVM dex floor), `compileSdk`/`targetSdk = 36` (with `android.experimental.disableCompileSdkChecks`), `coreLibraryDesugaring`, JVM target 25. Release APK uses ProGuard and debug signing (sideloaded from CI).
 
 ## Architecture & UI Constraints

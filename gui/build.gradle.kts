@@ -14,6 +14,10 @@ plugins {
     alias(libs.plugins.shadow)
 }
 
+val hostPlatform = org.jetbrains.compose.ComposePlugin.DesktopDependencies.currentOs
+    .substringAfter("desktop-jvm-").substringBefore(':')
+fun skikoRuntime(platform: String) = "org.jetbrains.skiko:skiko-awt-runtime-$platform:${libs.versions.skiko.get()}"
+
 val portableDesktopPlatforms = configurations.create("portableDesktopPlatforms") {
     isCanBeConsumed = false
     description = "Desktop platforms the portable fat jar carries in addition to the host's"
@@ -92,6 +96,7 @@ kotlin {
         getByName("desktopMain").dependencies {
             // Host-only: a distribution runs on the platform it was packaged for.
             implementation(compose.desktop.currentOs)
+            runtimeOnly(skikoRuntime(hostPlatform))
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.bundles.jna)
         }
@@ -111,14 +116,13 @@ dependencies {
     // Needed on the compile classpath too, although the target above enables desugaring.
     add("coreLibraryDesugaring", libs.com.android.desugar.jdk.libs)
 
-    val composeVersion = libs.versions.compose.get()
     listOf(
         "windows-x64",
         "linux-arm64",
         "linux-x64",
         "macos-arm64",
-    ).forEach { platform ->
-        portableDesktopPlatforms("org.jetbrains.compose.desktop:desktop-jvm-$platform:$composeVersion")
+    ).filterNot { it == hostPlatform }.forEach { platform ->
+        portableDesktopPlatforms(skikoRuntime(platform)) { isTransitive = false }
     }
 }
 
@@ -161,7 +165,6 @@ tasks.withType<ShadowJar>().configureEach {
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
     exclude("libskiko-macos-x64.dylib", "libskiko-macos-x64.dylib.sha256")
     exclude("skiko-windows-arm64.dll", "skiko-windows-arm64.dll.sha256")
-    configurations.add(portableDesktopPlatforms)
 }
 
 tasks.named<ProcessResources>("wasmJsProcessResources") {
