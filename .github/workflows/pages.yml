@@ -29,7 +29,9 @@ jobs:
           cache: gradle
 
       - name: Build GUI Web
-        run: ./gradlew :gui:wasmJsBrowserDistribution
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :gui:wasmJsBrowserDistribution
 
       - uses: gradle/actions/setup-gradle@v4
 
