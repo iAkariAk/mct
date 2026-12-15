@@ -17,14 +17,16 @@ jobs:
   jars:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
           cache: gradle
+
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build & test
         run: |
@@ -34,13 +36,13 @@ jobs:
           ./gradlew gui:shadowJar
 
       - name: Upload CLI JAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-cli
           path: cli/build/libs/cli-*-all.jar
 
       - name: Upload GUI JAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-gui-shadow
           path: gui/build/libs/gui-*-all.jar
@@ -48,14 +50,16 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
           cache: gradle
+
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build release APK
         run: |
@@ -63,7 +67,7 @@ jobs:
           ./gradlew :gui-android:assembleRelease
 
       - name: Upload GUI for Android
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-gui-android
           path: gui-android/build/outputs/apk/release/*.apk
@@ -78,22 +82,24 @@ jobs:
             target: mingwX64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'zulu'
           cache: gradle
 
       - name: Cache Kotlin Native compiler + deps (~/.konan)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.konan
           key: ${{ runner.os }}-konan
           restore-keys: |
             ${{ runner.os }}-konan-
+
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Link native binary
         run: |
@@ -114,14 +120,14 @@ jobs:
           args: -fq --lzma
 
       - name: Upload CLI native
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-cli-${{ matrix.target }}
           path: cli/build/bin/${{ matrix.target }}/releaseExecutable/mct*
 
       - name: Upload GUI for Linux
         if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-gui-${{ matrix.target }}-deb
           path: gui/build/compose/binaries/main-release/deb/*.deb
@@ -134,7 +140,7 @@ jobs:
 
       - name: Upload GUI for Windows
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-gui-${{ matrix.target }}-msi
           path: gui/build/compose/binaries/main-release/msi/*.msi
@@ -164,6 +170,8 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - uses: gradle/actions/setup-gradle@v6
+
       - name: Package CLI
         shell: bash
         run: |
@@ -171,7 +179,7 @@ jobs:
           ./gradlew :cli-jvm:jpackageImage 
 
       - name: Upload CLI package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-cli-jpackage-${{ matrix.target }}
           path: cli-jvm/build/jpackage/mct/*
@@ -186,7 +194,7 @@ jobs:
             target: mingwX64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup GraalVM
         uses: graalvm/setup-graalvm@v1
@@ -195,12 +203,13 @@ jobs:
           java-version: '25'
           distribution: 'graalvm'
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          native-image-job: true
           cache: gradle
 
       - name: Setup Visual Studio (Windows)
         if: matrix.os == 'windows-latest'
         uses: ilammy/msvc-dev-cmd@v1
+
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build GraalVM native image
         shell: bash
@@ -216,7 +225,7 @@ jobs:
           args: -fq -4
 
       - name: Upload GraalVM native image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mct-cli-graal-${{ matrix.target }}
           path: cli-jvm/build/native/nativeCompile/*
