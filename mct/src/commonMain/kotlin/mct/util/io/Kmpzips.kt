@@ -7,6 +7,7 @@ import no.synth.kmpzip.okio.ZipOutputStream
 import no.synth.kmpzip.zip.ZipInputStream
 import no.synth.kmpzip.zip.ZipOutputStream
 import okio.*
+import okio.Path.Companion.toPath
 import kotlin.math.min
 
 fun FileSystem.openZipInputStream(file: Path) = ZipInputStream(source(file).buffer())
@@ -44,10 +45,9 @@ fun OutputStream.sink(): Sink {
         private val buffer = ByteArray(8192)
 
         override fun write(source: Buffer, byteCount: Long) {
-            val byteCount = byteCount.toInt()
             var total = 0
             while (total < byteCount) {
-                val maxToRead = min(byteCount - total, 8192)
+                val maxToRead = min(byteCount - total, 8192).toInt()
                 val len = source.read(buffer, 0, maxToRead)
                 if (len == -1) throw EOFException()
                 outputStream.write(buffer, 0, len)
@@ -61,10 +61,19 @@ fun OutputStream.sink(): Sink {
     }
 }
 
-fun ZipInputStream.walk() = sequence {
-    do {
-        val zipEntry = nextEntry ?: break
-        yield(zipEntry)
-    } while (true)
+fun ZipInputStream.walk() = generateSequence {
+    nextEntry
 }
 
+fun ZipInputStream.unzipTo(fs: FileSystem, target: Path) {
+    val source = source()
+    while (true) {
+        val entry = nextEntry ?: break
+        val path = target / entry.name.toPath()
+        path.parent?.let(fs::createDirectories)
+        fs.sink(path)
+        fs.write(path) {
+            writeAll(source)
+        }
+    }
+}

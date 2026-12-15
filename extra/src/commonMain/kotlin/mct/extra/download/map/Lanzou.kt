@@ -6,7 +6,8 @@ import io.ktor.http.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import mct.util.Regex2
 import okio.Sink
 
@@ -25,7 +26,7 @@ class Lanzou(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val html = fetchPage(url)
         val [endpoint, sign] = parseLanzou(html, url) ?: raise(SiteError.Missing(url, "ajax endpoint"))

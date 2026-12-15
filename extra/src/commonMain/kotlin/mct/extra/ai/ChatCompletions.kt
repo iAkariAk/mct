@@ -16,17 +16,15 @@ import com.aallam.openai.client.LoggingConfig
 import com.aallam.openai.client.OpenAI
 import com.aallam.openai.client.OpenAIHost
 import io.ktor.client.plugins.logging.*
+import io.ktor.client.plugins.logging.Logger
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.fold
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import mct.Env
-import mct.EnvHolder
-import mct.MCTError
-import mct.notify
+import mct.*
+import mct.util.IO
 import kotlin.time.Duration.Companion.hours
 
 private const val MAX_RETRY = 20
@@ -47,7 +45,7 @@ sealed interface ChatCompletionCallError : MCTError {
     }
 }
 
-context(env: Env)
+context(_: EnvHolder)
 fun createOpenAIClient(apiUrl: String?, token: String, logLevel: LogLevel = LogLevel.None): OpenAI {
     val host = apiUrl?.let {
         val url = StringBuilder(apiUrl)
@@ -106,7 +104,7 @@ suspend fun ChatCompletionCall.chatRaw(
     parseLLM = { it },
 )
 
-context(env: Env, _: Raise<ChatCompletionCallError>)
+context(_: EnvHolder, _: Raise<ChatCompletionCallError>)
 suspend fun ChatCompletionCall(
     apiUrl: String?,
     token: String,
@@ -128,7 +126,7 @@ suspend fun ChatCompletionCall(
     )
 }
 
-context(env: Env, _: Raise<ChatCompletionCallError>)
+context(_: EnvHolder, _: Raise<ChatCompletionCallError>)
 suspend fun ChatCompletionCall(
     client: OpenAI,
     model: String,

@@ -7,18 +7,19 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import mct.Env
 import mct.cli.cmd.project.AIConfig
 import mct.cli.cmd.project.ProjectConfig
 import mct.gui.model.*
 import mct.gui.platform.ioDispatcher
 import mct.gui.platform.revealInFileExplorer
+import mct.gui.service.*
 import mct.gui.services.*
+import mct.gui.services.GuiBackend
 import mct.gui.util.*
 
 /** Project workflow state; commands run in process through `mct.gui.services`, so `mct project` is not re-implemented here. */
 class ProjectController(
-    private val env: Env,
+    private val backend: GuiBackend,
     private val scope: CoroutineScope,
     private val operations: OperationRunner,
     private val snackbar: SnackbarHostState,
@@ -110,7 +111,7 @@ class ProjectController(
         val target = entry.copy(lastOpenedAt = nowMillis())
         opened = target
         section = ProjectSection.Dashboard
-        editor = ProjectConfigEditor(env, target.directory)
+        editor = ProjectConfigEditor(backend, target.directory)
         mappings.applyLoaded(emptyList())
         terms.applyLoaded(emptyList())
         missing = emptyList()
@@ -148,7 +149,7 @@ class ProjectController(
     /** Adopts an existing project; a directory without a readable `mct.toml` is rejected, not remembered. */
     fun importProject(directory: String) {
         scope.launch {
-            val read = runCatching { context(env) { readProjectConfig(directory) } }
+            val read = runCatching { backend.readProjectConfig(directory) }
             val config = read.getOrNull()
             if (config == null) {
                 val reason = read.exceptionOrNull()?.message.orEmpty()
@@ -183,7 +184,7 @@ class ProjectController(
         val generation = ++loadGeneration
         isDataLoading = true
         scope.launch {
-            val readConfig = runCatching { knownConfig ?: context(env) { readProjectConfig(target.directory) } }
+            val readConfig = runCatching { knownConfig ?: backend.readProjectConfig(target.directory) }
             val config = readConfig.getOrNull()
             if (generation != loadGeneration) return@launch
             if (config == null) {
@@ -197,20 +198,27 @@ class ProjectController(
 
             // The three tables are independent files; reading sequentially made a large mapping file delay the others.
             val readTables = runCatching {
-                context(env) {
-                    coroutineScope {
-                        val mappingsJob = async { readProjectMappings(target.directory, config.mappings) }
-                        val termsJob = async { readProjectTerms(target.directory, config.terms) }
-                        val missingJob = async { readProjectMissing(target.directory) }
-                        ProjectData(
-                            config = config,
-                            mappings = mappingsJob.await(),
-                            mappingsPath = config.mappings,
-                            terms = termsJob.await(),
-                            termsPath = config.terms,
-                            missing = missingJob.await(),
-                        )
+                coroutineScope {
+                    val mappingsJob = async {
+                        backend.readProjectMappings(ProjectTextRequest(target.directory, config.mappings))
+                            .map { ProjectTextEntry(it.source, it.target) }
                     }
+                    val termsJob = async {
+                        backend.readProjectTerms(ProjectTextRequest(target.directory, config.terms))
+                            .map { ProjectTextEntry(it.source, it.target) }
+                    }
+                    val missingJob = async {
+                        backend.readProjectMissing(target.directory)
+                            .map { ProjectTextEntry(it.source, it.target) }
+                    }
+                    ProjectData(
+                        config = config,
+                        mappings = mappingsJob.await(),
+                        mappingsPath = config.mappings,
+                        terms = termsJob.await(),
+                        termsPath = config.terms,
+                        missing = missingJob.await(),
+                    )
                 }
             }
             if (generation != loadGeneration) return@launch
@@ -316,13 +324,19 @@ class ProjectController(
         val config = requireNotNull(editor) { "项目已关闭" }
         val pretty = config.prettyJson.value
         when (file) {
-            ProjectTextFile.Mappings -> context(env) {
-                writeProjectMappings(directory, config.mappings.value, entries, pretty)
-            }
+            ProjectTextFile.Mappings -> backend.writeProjectMappings(
+                ProjectWriteRequest(
+                    directory, config.mappings.value,
+                    entries.map { TextEntry(it.source, it.target) }, pretty,
+                ),
+            )
 
-            ProjectTextFile.Terms -> context(env) {
-                writeProjectTerms(directory, config.terms.value, entries, pretty)
-            }
+            ProjectTextFile.Terms -> backend.writeProjectTerms(
+                ProjectWriteRequest(
+                    directory, config.terms.value,
+                    entries.map { TextEntry(it.source, it.target) }, pretty,
+                ),
+            )
 
             ProjectTextFile.Missing -> Unit
         }
@@ -356,22 +370,17 @@ class ProjectController(
         runningAction = action
         operations.launch {
             try {
+                if (action == ProjectAction.Download && withContext(ioDispatcher) {
+                        mct.gui.platform.checkPathExists(joinPath(directory, "src"))
+                    }) {
+                    snackbar.showSnackbar("项目里已经有 src/，请先备份并移除该目录")
+                    return@launch
+                }
                 if (!flushEditors()) {
                     snackbar.showSnackbar("有文件未能保存，已取消「${action.label}」")
                     return@launch
                 }
-                context(env) {
-                    when (action) {
-                        ProjectAction.Download -> downloadProject(directory)
-                        ProjectAction.Update -> updateProject(directory)
-                        ProjectAction.Check -> checkProject(directory)
-                        ProjectAction.Term -> extractProjectTerms(directory)
-                        ProjectAction.Translate -> translateProject(directory)
-                        ProjectAction.Preprocessing -> preprocessProject(directory)
-                        ProjectAction.Build -> buildProject(directory)
-                        ProjectAction.Patch -> assembleProjectPatch(directory)
-                    }
-                }
+                backend.runProjectAction(ProjectActionRequest(directory, action.name.lowercase()))
             } finally {
                 if (generation == actionGeneration) runningAction = null
                 refreshData()
@@ -391,9 +400,6 @@ class ProjectController(
             action == ProjectAction.Download -> when {
                 config.mapInfo.value.source.isNullOrBlank() ->
                     "未设置地图来源：请在项目配置的地图信息中填写 source"
-
-                pathExists(joinPath(directory, "src")) ->
-                    "项目里已经有 src/：CLI 要求下载前不存在 src/，请先备份并移除该目录"
 
                 else -> null
             }
@@ -448,7 +454,7 @@ class ProjectController(
     fun initialise() {
         val form = initForm
         val error = when {
-            form.directory.isBlank() -> "请选择 CLI 工作目录"
+            form.directory.isBlank() -> "请选择项目工作目录"
             else -> projectNameError(form.name)
                 ?: if (form.source.isBlank()) "请选择源存档目录" else null
         }
@@ -458,8 +464,11 @@ class ProjectController(
         }
         initError = null
         operations.launch {
-            val root = context(env) {
-                initialiseProject(form.directory, form.name, form.source, form.engine)
+            val root = try {
+                backend.initProject(ProjectInitRequest(form.directory, form.name, form.source, form.engine.key))
+            } catch (failure: Exception) {
+                if (failure !is kotlinx.coroutines.CancellationException) initError = failure.message ?: "创建项目失败"
+                throw failure
             }
             isInitDialogVisible = false
             // Keep the working directory: creating a second project next to the first is common.

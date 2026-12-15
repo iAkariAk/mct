@@ -8,7 +8,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import mct.extra.ai.AiSign
 import mct.gui.model.GuiSettings
 import mct.gui.util.nowMillis
 import kotlin.time.Duration.Companion.milliseconds
@@ -18,6 +17,8 @@ private const val MAX_BATCH_SIZE = 512
 
 private const val PUBLISH_INTERVAL_MILLIS = 250L
 private const val PUBLISH_CHAR_THRESHOLD = 4_096
+
+data class ReasoningUpdate(val reasoningContent: String, val id: Int, val terminated: Boolean = false)
 
 /** Streaming reasoning per request id: [accept] is thread-safe, [collect] batches, and text reaches [contents] only while [visible]. */
 class ReasoningState {
@@ -41,9 +42,9 @@ class ReasoningState {
             if (value) publishAll() else clearPublished()
         }
 
-    private val queue = Channel<AiSign.Reasoning>(capacity = Channel.UNLIMITED)
+    private val queue = Channel<ReasoningUpdate>(capacity = Channel.UNLIMITED)
 
-    fun accept(update: AiSign.Reasoning) {
+    fun accept(update: ReasoningUpdate) {
         queue.trySend(update)
     }
 
@@ -56,7 +57,7 @@ class ReasoningState {
     }
 
     suspend fun collect() {
-        val batch = ArrayList<AiSign.Reasoning>(MAX_BATCH_SIZE)
+        val batch = ArrayList<ReasoningUpdate>(MAX_BATCH_SIZE)
         while (currentCoroutineContext().isActive) {
             batch += queue.receive()
             delay(BATCH_WINDOW_MILLIS.milliseconds)
@@ -70,7 +71,7 @@ class ReasoningState {
     }
 
     /** Streaming responses deliver deltas that append; one-shot responses resend the whole text and replace. */
-    private fun apply(batch: List<AiSign.Reasoning>) {
+    private fun apply(batch: List<ReasoningUpdate>) {
         val touched = LinkedHashSet<Int>()
         batch.forEach { update ->
             val builder = builders.getOrPut(update.id, ::StringBuilder)

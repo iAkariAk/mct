@@ -508,9 +508,11 @@ data class AIConfig(
     val envApiUrl: EnvvarString = lazyOf("https://api.openai.com/v1/"),
 
     @TomlComments("API access token. Use @XXX to refer to your envvar.")
+    @SerialName("token")
     val envToken: EnvvarString = lazyOf("Token / API Key"),
 
     @TomlComments("Model name (e.g. gpt-5-luna, deepseek-flash). Use @XXX to refer to your envvar.")
+    @SerialName("model")
     val envModel: EnvvarString = lazyOf("gpt-4o"),
 
     @SerialName("use_stream_api")

@@ -13,12 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
 import mct.gui.components.SectionTitle
 import mct.gui.components.rememberMissingPath
 import mct.gui.model.ProjectHistoryEntry
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberDirectoryPathPicker
 import mct.gui.services.PROJECT_FILE
 import mct.gui.state.ProjectController
 import mct.gui.util.formatElapsed
@@ -32,9 +30,8 @@ fun ProjectOverviewPage(
 ) {
     val history = controller.history
     var fabExpanded by remember { mutableStateOf(false) }
-    val importPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        // `platformPathOf`, not `absolutePath`: Android's picker returns a `content://` URI `importProject` cannot resolve.
-        file?.let { picked -> controller.importProject(platformPathOf(picked)) }
+    val importPicker = rememberDirectoryPathPicker { path ->
+        controller.importProject(path)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -154,7 +151,7 @@ private fun ProjectHero(projectCount: Int, modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        "打开历史项目，或用右下角的 + 新建 / 导入项目。项目命令仍由 CLI 执行。",
+                        "打开历史项目，或用右下角的 + 新建 / 导入项目。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -224,7 +221,7 @@ private fun EmptyProjectsCard(
             )
             Text("还没有打开过项目", style = MaterialTheme.typography.titleLarge)
             Text(
-                "新建：CLI 复制源存档并生成 mct.toml。导入：直接选择一个已经含有 mct.toml 的项目目录。",
+                "新建：复制源存档并生成 mct.toml。导入：直接选择一个已经含有 mct.toml 的项目目录。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

@@ -1,20 +1,11 @@
 package mct.gui.util
 
-import okio.FileSystem
-import okio.Path
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 fun Int.renderWithUnit(): String = toLong().renderWithUnit()
-
-/** Write through a sibling `<name>.tmp` atomic-moved onto [target], so a failed serialization, full disk or power loss keeps the old file; a stale `.tmp` is deleted first because okio creates exclusively, and the parent is created for not-yet-existing panels. */
-fun writeAtomically(fs: FileSystem, target: Path, write: (Path) -> Unit) {
-    val parent = target.parent
-    if (parent != null) fs.createDirectories(parent)
-    val temp = (parent ?: target) / (target.name + ".tmp")
-    runCatching { fs.delete(temp) }
-    write(temp)
-    fs.atomicMove(temp, target)
-}
 
 fun Long.renderWithUnit(): String = when {
     this <= 1000 -> "$this"
@@ -55,6 +46,7 @@ fun formatElapsed(sinceEpochMillis: Long, now: Long = nowMillis()): String {
         seconds < 3_600 -> "${seconds / 60} 分钟前"
         seconds < 86_400 -> "${seconds / 3_600} 小时前"
         seconds < 2_592_000 -> "${seconds / 86_400} 天前"
-        else -> mct.gui.platform.formatEpochDate(sinceEpochMillis)
+        else -> Instant.fromEpochMilliseconds(sinceEpochMillis)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
     }
 }

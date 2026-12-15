@@ -97,7 +97,7 @@ class LogConsoleState {
     }
 
     fun clear() {
-        generation.incrementAndFetch()
+        val _ = generation.incrementAndFetch()
         while (queue.tryReceive().isSuccess) {
         }
         lines.clear()
@@ -194,9 +194,9 @@ class LogConsoleState {
     private fun appendHits(entries: List<LogEntry>) {
         val query = queriedBy
         if (query.isNotEmpty()) {
-            for (entry in entries) {
-                for (range in occurrences(entry.message, query)) {
-                    searchHits += LogHit(entry.sequence, range)
+            for ((val message, val sequence) in entries) {
+                for (range in occurrences(message, query)) {
+                    searchHits += LogHit(sequence, range)
                 }
             }
         }

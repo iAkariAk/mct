@@ -21,13 +21,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import mct.Logger
+import mct.LoggerHolder
 import mct.extra.FAKE_UA
+import mct.logger
 import mct.util.Regex2
-import okio.*
+import okio.Buffer
+import okio.Sink
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
-import kotlin.time.Clock
 
 @Serializable
 @SerialName("_none")
@@ -161,7 +162,7 @@ internal suspend fun ensureSuccess(url: Url, response: HttpResponse) {
 internal interface DownloadAttempt {
     val url: Url
 
-    context(_: Raise<MapDownloaderError>, _: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     suspend fun download(sink: Sink)
 }
 
@@ -170,7 +171,7 @@ internal class UrlDownloadAttempt(
     private val configs: MapDownloaderConfigSet,
     override val url: Url
 ) : DownloadAttempt {
-    context(_: Raise<MapDownloaderError>, _: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(sink: Sink) = downloader.download(configs, url, sink)
 }
 
@@ -178,41 +179,37 @@ internal class StreamDownloadAttempt(
     override val url: Url,
     private val referer: Url? = null
 ) : DownloadAttempt {
-    context(_: Raise<MapDownloaderError>, _: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(sink: Sink) = stream(url, sink, referer)
 }
 
-context(_: Raise<MapDownloaderError>, logger: Logger)
+context(_: Raise<MapDownloaderError>, _: LoggerHolder)
 internal suspend fun firstDownloadSuccess(sink: Sink, attempts: List<DownloadAttempt>) {
     var lastError: MapDownloaderError? = null
-    val fs = FileSystem.SYSTEM
-    for ([index, attempt] in attempts.withIndex()) {
-        val now = Clock.System.now()
-        val temp = FileSystem.SYSTEM_TEMPORARY_DIRECTORY /
-                "mct-${now.epochSeconds}-${now.nanosecondsOfSecond}.tmp"
-        try {
-            val result = either {
-                guarded(attempt.url) {
-                    fs.sink(temp).use { attempt.download(it) }
-                }
-            }
-            result.fold(
-                {
-                    lastError = it
-                    logger.warning {
-                        "Download candidate ${index + 1}/${attempts.size} failed: ${it.message}"
-                    }
-                },
-                {
-                    guarded(attempt.url) {
-                        fs.source(temp).use { source -> source.buffer().readAll(sink) }
-                    }
-                    return
-                }
-            )
-        } finally {
-            val _ = runCatching { fs.delete(temp, mustExist = false) }
+    var started = false
+    val target = object : Sink by sink {
+        override fun write(source: Buffer, byteCount: Long) {
+            // A failed write can still leave bytes in a non-seekable sink.
+            if (byteCount > 0) started = true
+            sink.write(source, byteCount)
         }
+
+        override fun close() = Unit
+    }
+    for ([index, attempt] in attempts.withIndex()) {
+        val result = either {
+            guarded(attempt.url) { attempt.download(target) }
+        }
+        result.fold(
+            {
+                if (started) raise(it)
+                lastError = it
+                logger.warning {
+                    "Download candidate ${index + 1}/${attempts.size} failed: ${it.message}"
+                }
+            },
+            { return }
+        )
     }
     raise(lastError ?: SiteError.Failed("no candidate succeeded"))
 }
@@ -304,7 +301,7 @@ private class RedirectChain(val urls: MutableSet<Url>) :
     companion object Key : CoroutineContext.Key<RedirectChain>
 }
 
-context(_: Raise<MapDownloaderError>, logger: Logger)
+context(_: Raise<MapDownloaderError>, _: LoggerHolder)
 internal suspend fun follow(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
     logger.debug { "Follow: $url" }
     val chain = currentCoroutineContext()[RedirectChain]?.urls ?: mutableSetOf()

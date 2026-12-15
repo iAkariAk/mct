@@ -21,11 +21,7 @@ import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.launch
 import mct.gui.components.WindowTitleBar
 import mct.gui.model.GuiSettings
-import mct.gui.services.ClientManager
-import mct.gui.services.apiModule
 import mct.gui.window.applyNativeWindowFrame
-import org.koin.compose.koinInject
-import org.koin.core.context.startKoin
 import java.awt.Dimension
 
 /** Ctrl+F (Cmd+F on macOS) opens the console find bar, as it does in a browser. */
@@ -33,12 +29,9 @@ private fun KeyEvent.isFindShortcut(): Boolean =
     type == KeyEventType.KeyDown && key == Key.F && (isCtrlPressed || isMetaPressed)
 
 fun main() {
-    startKoin { modules(apiModule) }
-
     application {
-        val clientManager = koinInject<ClientManager>()
         // Hoisted out of App() so the window can route title-level shortcuts (Ctrl+F) to the model.
-        val vm = remember { AppViewModel(clientManager) }
+        val vm = remember { AppViewModel() }
         val state = rememberWindowState(size = DpSize(820.dp, 760.dp))
         val exitScope = rememberCoroutineScope()
 

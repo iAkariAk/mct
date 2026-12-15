@@ -1,5 +1,7 @@
 package mct.util.io
 
+import mct.FSHolder
+import mct.fs
 import okio.*
 import okio.Path.Companion.DIRECTORY_SEPARATOR
 import okio.Path.Companion.toPath
@@ -56,7 +58,7 @@ inline fun Path.writeText(content: String) = writeText(content, fs)
 context(fs: FileSystem)
 inline fun Path.writeBytes(bytes: ByteArray) = writeBytes(bytes, fs)
 
-context(fs: FileSystem)
+context(_: FSHolder)
 fun Path.copyToRecursively(target: Path) {
     if (fs.metadata(this).isDirectory) {
         fs.createDirectories(target)

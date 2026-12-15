@@ -17,16 +17,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import mct.gui.components.*
 import mct.gui.model.*
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberDirectoryPathPicker
+import mct.gui.platform.rememberOpenPathPicker
+import mct.gui.platform.rememberSavePathLauncher
 import mct.gui.util.ensureExtension
 
 @Composable
@@ -50,41 +45,27 @@ fun PatchPanel(
     val create = state.create
     val apply = state.apply
 
-    val createDirPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let {
-            val s = currentState
-            onStateChange(s.copy(create = s.create.copy(input = platformPathOf(it))))
-        }
+    val createDirPicker = rememberDirectoryPathPicker { path ->
+        val s = currentState
+        onStateChange(s.copy(create = s.create.copy(input = path)))
     }
-    val mappingPicker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single,
-    ) { file: PlatformFile? ->
-        file?.let {
-            val s = currentState
-            onStateChange(s.copy(create = s.create.copy(mapping = platformPathOf(it))))
-        }
+    val mappingPicker = rememberOpenPathPicker { path ->
+        val s = currentState
+        onStateChange(s.copy(create = s.create.copy(mapping = path)))
     }
-    val patchSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file: PlatformFile? ->
-        file?.let {
-            val s = currentState
-            onStateChange(
-                s.copy(create = s.create.copy(output = ensureExtension(platformPathOf(it), s.create.format.extension)))
-            )
-        }
+    val patchSaver = rememberSavePathLauncher { path ->
+        val s = currentState
+        onStateChange(
+            s.copy(create = s.create.copy(output = ensureExtension(path, s.create.format.extension)))
+        )
     }
-    val applyDirPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let {
-            val s = currentState
-            onStateChange(s.copy(apply = s.apply.copy(input = platformPathOf(it))))
-        }
+    val applyDirPicker = rememberDirectoryPathPicker { path ->
+        val s = currentState
+        onStateChange(s.copy(apply = s.apply.copy(input = path)))
     }
-    val patchPicker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single,
-    ) { file: PlatformFile? ->
-        file?.let {
-            val s = currentState
-            onStateChange(s.copy(apply = s.apply.copy(patch = platformPathOf(it))))
-        }
+    val patchPicker = rememberOpenPathPicker { path ->
+        val s = currentState
+        onStateChange(s.copy(apply = s.apply.copy(patch = path)))
     }
 
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

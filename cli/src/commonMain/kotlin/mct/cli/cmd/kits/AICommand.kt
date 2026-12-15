@@ -81,16 +81,14 @@ open class AICommand(
     override val dataVersion by option("--data-version", help = "The Minecraft data version").int()
 
     context(_: Raise<ChatCompletionCallError>)
-    suspend fun creatCall() = context(env) {
-        ChatCompletionCall(
-            apiUrl = apiUrl,
-            token = token,
-            model = model,
-            useStreamApi = useStreamApi,
-            temperature = temperature,
-            logLevel = if (enableHttpLogging) LogLevel.All else LogLevel.None,
-        )
-    }
+    suspend fun creatCall() = ChatCompletionCall(
+        apiUrl = apiUrl,
+        token = token,
+        model = model,
+        useStreamApi = useStreamApi,
+        temperature = temperature,
+        logLevel = if (enableHttpLogging) LogLevel.All else LogLevel.None,
+    )
 }
 
 

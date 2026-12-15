@@ -13,6 +13,10 @@
             <option value="$PROJECT_DIR$/cli-jvm" />
             <option value="$PROJECT_DIR$/extra" />
             <option value="$PROJECT_DIR$/gui" />
+            <option value="$PROJECT_DIR$/gui-service" />
+            <option value="$PROJECT_DIR$/gui-service-core" />
+            <option value="$PROJECT_DIR$/gui-service-web" />
+            <option value="$PROJECT_DIR$/gui-worker" />
             <option value="$PROJECT_DIR$/mct" />
           </set>
         </option>

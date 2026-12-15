@@ -9,8 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import mct.Env
-import mct.LoggerLevel
+import mct.*
 import mct.cli.CliExit
 import mct.cli.MCT
 import mct.gui.platform.ioDispatcher
@@ -21,13 +20,13 @@ import java.nio.charset.Charset
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Android and desktop share this byte for byte: the CLI is a JVM library and so are the swap primitives. */
-context(env: Env)
-internal actual suspend fun runCliCommand(arguments: List<String>) {
+context(_: EnvHolder)
+internal suspend fun runCliCommand(arguments: List<String>) {
     val cliArguments = arguments + listOf(
         // The CLI is silent by default (`ColorTerminalLogger(emptyList())`), so its info, warning and error lines must be enabled explicitly.
         "-l", "Info", "-l", "Warning", "-l", "Error",
     )
-    env.logger.info { "CLI > mct ${cliArguments.joinToString(" ")}" }
+    logger.info { "CLI > mct ${cliArguments.joinToString(" ")}" }
     withContext(ioDispatcher) {
         // The CLI prints through its own terminal to `System.out`, which in process is the GUI's stdout, so its output is routed into the console during the run.
         // `System.out` is global, so the swap is serialized: an overlapping teardown/setup would leave stdout bound to a dead capture stream.

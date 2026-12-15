@@ -13,6 +13,7 @@ import io.ktor.http.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import mct.Logger
+import mct.LoggerHolder
 import okio.Buffer
 import okio.Sink
 
@@ -342,7 +343,7 @@ class DownloaderTest : FreeSpec({
                     object : DownloadAttempt {
                         override val url = Url("https://example.com/first.zip")
 
-                        context(_: Raise<MapDownloaderError>, _: Logger)
+                        context(_: Raise<MapDownloaderError>, _: LoggerHolder)
                         override suspend fun download(sink: Sink) {
                             error("first")
                         }
@@ -350,7 +351,7 @@ class DownloaderTest : FreeSpec({
                     object : DownloadAttempt {
                         override val url = Url("https://example.com/second.zip")
 
-                        context(_: Raise<MapDownloaderError>, _: Logger)
+                        context(_: Raise<MapDownloaderError>, _: LoggerHolder)
                         override suspend fun download(sink: Sink) {
                             sink.write(Buffer().apply { writeUtf8("ok") }, 2)
                         }
@@ -360,6 +361,25 @@ class DownloaderTest : FreeSpec({
                 buffer.readUtf8() shouldBe "ok"
             }
         }
+    }
+
+    "do not append a retry to a partial download" {
+        val target = Buffer()
+        val attempt = object : DownloadAttempt {
+            override val url = Url("https://example.com/partial.zip")
+
+            context(_: Raise<MapDownloaderError>, _: LoggerHolder)
+            override suspend fun download(sink: Sink) {
+                sink.write(Buffer().apply { writeUtf8("partial") }, 7)
+                error("interrupted")
+            }
+        }
+        context(Logger.None) {
+            arrow.core.raise.either {
+                firstDownloadSuccess(target, listOf(attempt, attempt))
+            }.isLeft() shouldBe true
+        }
+        target.readUtf8() shouldBe "partial"
     }
 
     "ctmmaps links" {

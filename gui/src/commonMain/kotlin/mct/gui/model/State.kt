@@ -4,8 +4,6 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import mct.MCTPattern
-import mct.extra.translator.Translator
-import mct.extra.translator.ai.LLMTranslationPrompts
 import mct.extra.translator.ai.MapInfo
 import mct.model.patch.PatchValidationFailureStrategy
 import mct.model.patch.PathKind
@@ -13,35 +11,6 @@ import mct.model.patch.PathKind
 /** A bare name resolves against each command's cwd (`/` on Android), so an absolute path under `appWorkingDirectory` stays writable. */
 internal fun defaultOutputPath(fileName: String): String =
     mct.gui.util.joinPath(mct.gui.platform.appWorkingDirectory, fileName)
-
-enum class RunMode(val key: String, val label: String, val description: String) {
-    Region("region", "Region (.mca)", "读取区域文件，提取告示牌、方块实体等 NBT 文本。"),
-    Datapack("datapack", "Datapack", "读取数据包，提取 MCFunction 命令与 JSON 文本。"),
-    Cext("cext", "Cext", "按自定义规则文件中的路径正则提取文本。"),
-    ;
-
-    /** Shared constant list: a fresh list per access would defeat recomposition skipping in the rule editor. */
-    val patternSlots: List<MCTPatternSlot>
-        get() = when (this) {
-            Region -> RegionPatternSlots
-            Datapack -> DatapackPatternSlots
-            Cext -> MCTPatternSlot.entries
-        }
-}
-
-private val RegionPatternSlots = listOf(
-    MCTPatternSlot.Nbt,
-    MCTPatternSlot.Command,
-    MCTPatternSlot.CommandData,
-    MCTPatternSlot.CommandRegex,
-)
-
-private val DatapackPatternSlots = listOf(
-    MCTPatternSlot.McJson,
-    MCTPatternSlot.Command,
-    MCTPatternSlot.CommandData,
-    MCTPatternSlot.CommandRegex,
-)
 
 enum class PointerKind(val key: String, val label: String) {
     Region("region", "Region"),
@@ -148,6 +117,19 @@ enum class TranslationApiKind(val label: String) {
     @SerialName("alibaba")
     Alibaba("Alibaba");
 
+    val key: String
+        get() = when (this) {
+            MTranServer -> "mtran_server"
+            Google -> "google"
+            AjaxGoogle -> "ajax_google"
+            Microsoft -> "microsoft"
+            Azure -> "azure"
+            DeepL -> "deepl"
+            Youdao -> "youdao"
+            Baidu -> "baidu"
+            Alibaba -> "alibaba"
+        }
+
     val defaultUrl: String?
         get() = when (this) {
             MTranServer -> "http://127.0.0.1:8989"
@@ -188,7 +170,7 @@ data class ApiTranslateState(
     val region: String = "",
     val sourceLanguage: String = "",
     val targetLanguage: String = "zh-CN",
-    val maxRetry: String = Translator.MAX_RETRY_COUNT.toString(),
+    val maxRetry: String = mct.cli.cmd.project.TranslationEngine.Api.ApiConfig.Default.maxRetry.toString(),
 )
 
 enum class MtlxSource(val label: String) {
@@ -216,22 +198,6 @@ enum class PatchStrategy(val label: String, val value: PatchValidationFailureStr
     Ignore("忽略校验", PatchValidationFailureStrategy.Ignore),
     Warning("警告并继续", PatchValidationFailureStrategy.Warning),
     Failure("校验失败则中止", PatchValidationFailureStrategy.Failure),
-}
-
-/** One rule category inside [MCTPattern]; [builtinToggle] needs a custom rule file, and [filterToggle] off mirrors `--disable-filter-*`. */
-enum class MCTPatternSlot(
-    val label: String,
-    val description: String,
-    val builtinToggle: Boolean = false,
-    val filterToggle: Boolean = false,
-) {
-    Nbt("Region NBT 规则", "告示牌、方块实体等 Region NBT 文本", builtinToggle = true, filterToggle = true),
-    McJson("MCJson 规则", "数据包内 JSON 文本", builtinToggle = true, filterToggle = true),
-    Command("MCFunction 命令规则", "命令文本提取规则，如 say、title", builtinToggle = true),
-    CommandData("Command Data 规则", "命令参数中的 SNBT / 文本组件数据", builtinToggle = true, filterToggle = true),
-    CommandComponent("Command Component 规则", "命令参数中带 component 的数据", builtinToggle = true),
-    CommandRegex("Command 正则规则", "补充的正则提取规则"),
-    Cext("Cext 自定义规则", "按文件路径正则匹配的自定义提取规则"),
 }
 
 @Immutable
@@ -299,16 +265,16 @@ data class TranslateState(
     val availableModels: List<String> = emptyList(),
     val isModelsLoading: Boolean = false,
     val existingTermPath: String = "",
-    val literatureStyle: String = LLMTranslationPrompts.literatureStyle,
-    val targetLanguage: String = LLMTranslationPrompts.targetLanguage,
+    val literatureStyle: String = mct.extra.translator.ai.LLMTranslationPrompts.literatureStyle,
+    val targetLanguage: String = mct.extra.translator.ai.LLMTranslationPrompts.targetLanguage,
     val isOptimizing: Boolean = false,
-    val handleGradientAggressively: Boolean = LLMTranslationPrompts.handleGradientAggressively,
-    val mapInfo: MapInfo = LLMTranslationPrompts.mapInfo,
-    val extraPrompts: String = LLMTranslationPrompts.extraPrompts.orEmpty(),
+    val handleGradientAggressively: Boolean = mct.extra.translator.ai.LLMTranslationPrompts.handleGradientAggressively,
+    val mapInfo: MapInfo = mct.extra.translator.ai.LLMTranslationPrompts.mapInfo,
+    val extraPrompts: String = mct.extra.translator.ai.LLMTranslationPrompts.extraPrompts.orEmpty(),
 
     /** `--data-version` of the CLI's AI translate; blank means unknown, which is the CLI default. */
     val dataVersion: String = "",
-    val staticChecking: Boolean = LLMTranslationPrompts.staticChecking,
+    val staticChecking: Boolean = mct.extra.translator.ai.LLMTranslationPrompts.staticChecking,
     val engine: TranslationEngine = TranslationEngine.Ai,
     val api: ApiTranslateState = ApiTranslateState(),
 )
@@ -325,10 +291,10 @@ data class TermExtractState(
     val input: String = "extractions.json",
     val output: String = defaultOutputPath("terms.json"),
     val existingTermPath: String = "",
-    val targetLanguage: String = LLMTranslationPrompts.targetLanguage,
-    val literatureStyle: String = LLMTranslationPrompts.literatureStyle,
-    val mapInfo: MapInfo = LLMTranslationPrompts.mapInfo,
-    val extraPrompts: String = LLMTranslationPrompts.extraPrompts.orEmpty(),
+    val targetLanguage: String = mct.extra.translator.ai.LLMTranslationPrompts.targetLanguage,
+    val literatureStyle: String = mct.extra.translator.ai.LLMTranslationPrompts.literatureStyle,
+    val mapInfo: MapInfo = mct.extra.translator.ai.LLMTranslationPrompts.mapInfo,
+    val extraPrompts: String = mct.extra.translator.ai.LLMTranslationPrompts.extraPrompts.orEmpty(),
 )
 
 /** Fields of `mct kit convert`, handed to the CLI; [ConvertFormat.Auto] is rejected without an output path, so batch mode needs an explicit [outputFormat]. */

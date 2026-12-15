@@ -15,6 +15,7 @@ import mct.gui.util.ThemeState
 @Composable
 fun GuiTheme(
     contentShape: Shape = MaterialTheme.shapes.medium,
+    typography: Typography = Typography(),
     content: @Composable () -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
@@ -29,6 +30,7 @@ fun GuiTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         motionScheme = MotionScheme.expressive(),
+        typography = typography,
     ) {
         Surface(
             modifier = Modifier.fillMaxSize().clip(contentShape),

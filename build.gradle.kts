@@ -33,6 +33,14 @@ subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
         kotlin.jvmToolchain(25)
+        if (path == ":gui" || path == ":gui-worker") {
+            // Prune unused CLI code from browser development builds.
+            tasks.withType<org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink>().configureEach {
+                if (name == "compileDevelopmentExecutableKotlinWasmJs") {
+                    compilerOptions.freeCompilerArgs.add("-Xir-dce")
+                }
+            }
+        }
         kotlin.compilerOptions {
             freeCompilerArgs.addAll(
                 "-Xcollection-literals",
@@ -41,14 +49,16 @@ subprojects {
                 "-Xstrict-equality-for-structural-classes",
                 "-Xwarning-level=NOTHING_TO_INLINE:disabled,EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING:disabled"
             )
-            optIn.addAll(
+            if (project.path != ":gui-service") optIn.addAll(
                 "kotlinx.coroutines.FlowPreview",
                 "kotlinx.coroutines.ExperimentalCoroutinesApi",
                 "arrow.core.raise.ExperimentalRaiseAccumulateApi",
-                "kotlin.contracts.ExperimentalContracts",
                 "net.benwoodworth.knbt.OkioApi",
                 "net.benwoodworth.knbt.ExperimentalNbtApi",
-                "androidx.compose.material3.ExperimentalMaterial3Api",
+            )
+            if (project.path == ":gui") optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+            optIn.addAll(
+                "kotlin.contracts.ExperimentalContracts",
                 "kotlinx.serialization.InternalSerializationApi"
             )
         }

@@ -3,7 +3,8 @@ package mct.extra.download.map
 import arrow.core.raise.context.Raise
 import arrow.core.raise.context.raise
 import io.ktor.http.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import okio.Sink
 
 class ShortLink(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
@@ -21,7 +22,7 @@ class ShortLink(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         var [target, status] = redirectTarget(url)
         if (status == HttpStatusCode.MethodNotAllowed || status == HttpStatusCode.Forbidden) {

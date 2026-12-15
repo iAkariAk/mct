@@ -3,16 +3,17 @@ package mct.gui.state
 import androidx.compose.runtime.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import mct.Env
 import mct.cli.cmd.project.*
 import mct.gui.model.ProjectPatternPaths
-import mct.gui.model.TranslationApiKind
 import mct.gui.model.ProjectPatternSlot
-import mct.gui.services.writeProjectConfig
+import mct.gui.model.TranslationApiKind
+import mct.gui.service.ProjectConfigWriteRequest
+import mct.gui.services.GuiBackend
+import mct.cli.cmd.project.TranslationEngine as ProjectTranslationEngineConfig
 
 /** One [State] per field over a whole-config snapshot, since [ProjectConfig] is unstable and one keystroke must not invalidate the page. */
 class ProjectConfigEditor(
-    private val env: Env,
+    private val backend: GuiBackend,
     /** Project root, i.e. the directory holding `mct.toml`. */
     val directory: String,
 ) {
@@ -35,7 +36,7 @@ class ProjectConfigEditor(
     private val saveLock = Mutex()
 
     /** The API value dropped from the snapshot while the engine is AI, so switching back restores what the user typed. */
-    private var lastApiEngine: TranslationEngine.Api? = null
+    private var lastApiEngine: ProjectTranslationEngineConfig.Api? = null
 
     private fun <T> field(get: (ProjectConfig) -> T): State<T> = derivedStateOf { get(config) }
 
@@ -78,26 +79,26 @@ class ProjectConfigEditor(
     val engineKind = field { ProjectEngineKind.of(it.translation.engine) }
     val apiKind = field {
         TranslationApiKind.of(
-            it.translation.engine as? TranslationEngine.Api
+            it.translation.engine as? ProjectTranslationEngineConfig.Api
                 ?: lastApiEngine
-                ?: TranslationEngine.Api.MTranServer.Default
+                ?: ProjectTranslationEngineConfig.Api.MTranServer.Default
         )
     }
     val apiUrl = field {
-        (it.translation.engine as? TranslationEngine.Api)?.apiUrlOrNull()
-            ?: TranslationEngine.Api.MTranServer.Default.apiUrl
+        (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.apiUrlOrNull()
+            ?: ProjectTranslationEngineConfig.Api.MTranServer.Default.apiUrl
     }
-    val apiToken = field { (it.translation.engine as? TranslationEngine.Api)?.primaryTokenOrNull() }
-    val apiAppId = field { (it.translation.engine as? TranslationEngine.Api)?.appIdOrNull() }
-    val apiRegion = field { (it.translation.engine as? TranslationEngine.Api)?.regionOrNull() }
+    val apiToken = field { (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.primaryTokenOrNull() }
+    val apiAppId = field { (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.appIdOrNull() }
+    val apiRegion = field { (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.regionOrNull() }
     val apiMaxRetry = field {
-        (it.translation.engine as? TranslationEngine.Api)?.config?.maxRetry
-            ?: TranslationEngine.Api.ApiConfig.Default.maxRetry
+        (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.config?.maxRetry
+            ?: ProjectTranslationEngineConfig.Api.ApiConfig.Default.maxRetry
     }
-    val apiSource = field { (it.translation.engine as? TranslationEngine.Api)?.config?.source }
+    val apiSource = field { (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.config?.source }
     val apiTarget = field {
-        (it.translation.engine as? TranslationEngine.Api)?.config?.target
-            ?: TranslationEngine.Api.ApiConfig.Default.target
+        (it.translation.engine as? ProjectTranslationEngineConfig.Api)?.config?.target
+            ?: ProjectTranslationEngineConfig.Api.ApiConfig.Default.target
     }
     val concurrency = field { it.translation.concurrency }
     val concurrentByKind = field { it.translation.concurrentByKind }
@@ -121,20 +122,20 @@ class ProjectConfigEditor(
     fun selectEngineKind(kind: ProjectEngineKind) = updateTranslation {
         val engine = when (kind) {
             ProjectEngineKind.Ai -> {
-                (it.engine as? TranslationEngine.Api)?.let { api -> lastApiEngine = api }
-                TranslationEngine.AI
+                (it.engine as? ProjectTranslationEngineConfig.Api)?.let { api -> lastApiEngine = api }
+                ProjectTranslationEngineConfig.AI
             }
 
-            ProjectEngineKind.Api -> it.engine as? TranslationEngine.Api
+            ProjectEngineKind.Api -> it.engine as? ProjectTranslationEngineConfig.Api
                 ?: lastApiEngine
-                ?: TranslationEngine.Api.MTranServer.Default
+                ?: ProjectTranslationEngineConfig.Api.MTranServer.Default
         }
         it.copy(engine = engine)
     }
 
     /** API settings of the current `translation.engine`; a no-op while the engine is AI. */
-    private fun updateApi(transform: (TranslationEngine.Api) -> TranslationEngine.Api) = updateTranslation {
-        val api = it.engine as? TranslationEngine.Api ?: return@updateTranslation it
+    private fun updateApi(transform: (ProjectTranslationEngineConfig.Api) -> ProjectTranslationEngineConfig.Api) = updateTranslation {
+        val api = it.engine as? ProjectTranslationEngineConfig.Api ?: return@updateTranslation it
         val updated = transform(api)
         lastApiEngine = updated
         it.copy(engine = updated)
@@ -149,24 +150,24 @@ class ProjectConfigEditor(
         if (TranslationApiKind.of(api) == kind) return@updateApi api
         val config = api.config
         when (kind) {
-            TranslationApiKind.MTranServer -> TranslationEngine.Api.MTranServer(config = config)
-            TranslationApiKind.Google -> TranslationEngine.Api.Google(config = config)
-            TranslationApiKind.AjaxGoogle -> TranslationEngine.Api.AjaxGoogle(config = config)
-            TranslationApiKind.Microsoft -> TranslationEngine.Api.Microsoft(config = config)
-            TranslationApiKind.Azure -> TranslationEngine.Api.Azure(config = config)
-            TranslationApiKind.DeepL -> TranslationEngine.Api.Deepl(config = config)
-            TranslationApiKind.Youdao -> TranslationEngine.Api.Youdao(config = config)
-            TranslationApiKind.Baidu -> TranslationEngine.Api.Baidu(config = config)
-            TranslationApiKind.Alibaba -> TranslationEngine.Api.Alibaba(config = config)
+            TranslationApiKind.MTranServer -> ProjectTranslationEngineConfig.Api.MTranServer(config = config)
+            TranslationApiKind.Google -> ProjectTranslationEngineConfig.Api.Google(config = config)
+            TranslationApiKind.AjaxGoogle -> ProjectTranslationEngineConfig.Api.AjaxGoogle(config = config)
+            TranslationApiKind.Microsoft -> ProjectTranslationEngineConfig.Api.Microsoft(config = config)
+            TranslationApiKind.Azure -> ProjectTranslationEngineConfig.Api.Azure(config = config)
+            TranslationApiKind.DeepL -> ProjectTranslationEngineConfig.Api.Deepl(config = config)
+            TranslationApiKind.Youdao -> ProjectTranslationEngineConfig.Api.Youdao(config = config)
+            TranslationApiKind.Baidu -> ProjectTranslationEngineConfig.Api.Baidu(config = config)
+            TranslationApiKind.Alibaba -> ProjectTranslationEngineConfig.Api.Alibaba(config = config)
         }
     }
 
-    fun updateApiConfig(transform: (TranslationEngine.Api.ApiConfig) -> TranslationEngine.Api.ApiConfig) =
+    fun updateApiConfig(transform: (ProjectTranslationEngineConfig.Api.ApiConfig) -> ProjectTranslationEngineConfig.Api.ApiConfig) =
         updateApi { it.withConfig(transform(it.config)) }
 
     fun applyLoaded(loaded: ProjectConfig) {
         config = loaded
-        lastApiEngine = loaded.translation.engine as? TranslationEngine.Api
+        lastApiEngine = loaded.translation.engine as? ProjectTranslationEngineConfig.Api
         loadError = null
         isLoaded = true
         isDirty = false
@@ -180,7 +181,7 @@ class ProjectConfigEditor(
     suspend fun save(): Result<Unit> = saveLock.withLock {
         val snapshot = config
         isSaving = true
-        runCatching { context(env) { writeProjectConfig(directory, snapshot) } }
+        runCatching { backend.writeProjectConfig(ProjectConfigWriteRequest(directory, snapshot)) }
             .onSuccess { if (config == snapshot) isDirty = false }
             .also { isSaving = false }
     }
@@ -213,9 +214,9 @@ enum class ProjectEngineKind(val label: String) {
     Api("API");
 
     companion object {
-        fun of(engine: TranslationEngine): ProjectEngineKind = when (engine) {
-            TranslationEngine.AI -> Ai
-            is TranslationEngine.Api -> Api
+        fun of(engine: ProjectTranslationEngineConfig): ProjectEngineKind = when (engine) {
+            ProjectTranslationEngineConfig.AI -> Ai
+            is ProjectTranslationEngineConfig.Api -> Api
         }
     }
 }
@@ -246,100 +247,100 @@ private fun PatternWithBuiltin<Set<String>>.toPaths() = ProjectPatternPaths(patt
 
 private fun ProjectPatternPaths.toPatternWithBuiltin() = PatternWithBuiltin(paths.toSet(), hasBuiltin)
 
-private fun TranslationEngine.Api.withUrl(url: String): TranslationEngine.Api = when (this) {
-    is TranslationEngine.Api.MTranServer -> copy(apiUrl = url)
-    is TranslationEngine.Api.Google -> copy(apiUrl = url)
-    is TranslationEngine.Api.AjaxGoogle -> copy(apiUrl = url)
-    is TranslationEngine.Api.Azure -> copy(apiUrl = url)
-    is TranslationEngine.Api.Youdao -> copy(apiUrl = url)
-    is TranslationEngine.Api.Baidu -> copy(apiUrl = url)
-    is TranslationEngine.Api.Microsoft,
-    is TranslationEngine.Api.Deepl,
-    is TranslationEngine.Api.Alibaba -> this
+private fun ProjectTranslationEngineConfig.Api.withUrl(url: String): ProjectTranslationEngineConfig.Api = when (this) {
+    is ProjectTranslationEngineConfig.Api.MTranServer -> copy(apiUrl = url)
+    is ProjectTranslationEngineConfig.Api.Google -> copy(apiUrl = url)
+    is ProjectTranslationEngineConfig.Api.AjaxGoogle -> copy(apiUrl = url)
+    is ProjectTranslationEngineConfig.Api.Azure -> copy(apiUrl = url)
+    is ProjectTranslationEngineConfig.Api.Youdao -> copy(apiUrl = url)
+    is ProjectTranslationEngineConfig.Api.Baidu -> copy(apiUrl = url)
+    is ProjectTranslationEngineConfig.Api.Microsoft,
+    is ProjectTranslationEngineConfig.Api.Deepl,
+    is ProjectTranslationEngineConfig.Api.Alibaba -> this
 }
 
-private fun TranslationEngine.Api.withToken(token: String?): TranslationEngine.Api = when (this) {
-    is TranslationEngine.Api.MTranServer -> copy(token = token)
-    is TranslationEngine.Api.Google -> copy(apiKey = token)
-    is TranslationEngine.Api.Azure -> copy(subscriptionKey = token.orEmpty())
-    is TranslationEngine.Api.Deepl -> copy(authKey = token.orEmpty())
-    is TranslationEngine.Api.Youdao -> copy(appKey = token.orEmpty())
-    is TranslationEngine.Api.Baidu -> copy(appKey = token.orEmpty())
-    is TranslationEngine.Api.Alibaba -> copy(accessKeySecret = token.orEmpty())
-    is TranslationEngine.Api.AjaxGoogle,
-    is TranslationEngine.Api.Microsoft -> this
+private fun ProjectTranslationEngineConfig.Api.withToken(token: String?): ProjectTranslationEngineConfig.Api = when (this) {
+    is ProjectTranslationEngineConfig.Api.MTranServer -> copy(token = token)
+    is ProjectTranslationEngineConfig.Api.Google -> copy(apiKey = token)
+    is ProjectTranslationEngineConfig.Api.Azure -> copy(subscriptionKey = token.orEmpty())
+    is ProjectTranslationEngineConfig.Api.Deepl -> copy(authKey = token.orEmpty())
+    is ProjectTranslationEngineConfig.Api.Youdao -> copy(appKey = token.orEmpty())
+    is ProjectTranslationEngineConfig.Api.Baidu -> copy(appKey = token.orEmpty())
+    is ProjectTranslationEngineConfig.Api.Alibaba -> copy(accessKeySecret = token.orEmpty())
+    is ProjectTranslationEngineConfig.Api.AjaxGoogle,
+    is ProjectTranslationEngineConfig.Api.Microsoft -> this
 }
 
-private fun TranslationEngine.Api.apiUrlOrNull(): String? = when (this) {
-    is TranslationEngine.Api.MTranServer -> apiUrl
-    is TranslationEngine.Api.Google -> apiUrl
-    is TranslationEngine.Api.AjaxGoogle -> apiUrl
-    is TranslationEngine.Api.Azure -> apiUrl
-    is TranslationEngine.Api.Youdao -> apiUrl
-    is TranslationEngine.Api.Baidu -> apiUrl
-    is TranslationEngine.Api.Microsoft,
-    is TranslationEngine.Api.Deepl,
-    is TranslationEngine.Api.Alibaba -> null
+private fun ProjectTranslationEngineConfig.Api.apiUrlOrNull(): String? = when (this) {
+    is ProjectTranslationEngineConfig.Api.MTranServer -> apiUrl
+    is ProjectTranslationEngineConfig.Api.Google -> apiUrl
+    is ProjectTranslationEngineConfig.Api.AjaxGoogle -> apiUrl
+    is ProjectTranslationEngineConfig.Api.Azure -> apiUrl
+    is ProjectTranslationEngineConfig.Api.Youdao -> apiUrl
+    is ProjectTranslationEngineConfig.Api.Baidu -> apiUrl
+    is ProjectTranslationEngineConfig.Api.Microsoft,
+    is ProjectTranslationEngineConfig.Api.Deepl,
+    is ProjectTranslationEngineConfig.Api.Alibaba -> null
 }
 
-private fun TranslationEngine.Api.primaryTokenOrNull(): String? = when (this) {
-    is TranslationEngine.Api.MTranServer -> token
-    is TranslationEngine.Api.Google -> apiKey
-    is TranslationEngine.Api.Azure -> subscriptionKey.ifBlank { null }
-    is TranslationEngine.Api.Deepl -> authKey.ifBlank { null }
-    is TranslationEngine.Api.Youdao -> appKey.ifBlank { null }
-    is TranslationEngine.Api.Baidu -> appKey.ifBlank { null }
-    is TranslationEngine.Api.Alibaba -> accessKeySecret.ifBlank { null }
-    is TranslationEngine.Api.AjaxGoogle,
-    is TranslationEngine.Api.Microsoft -> null
+private fun ProjectTranslationEngineConfig.Api.primaryTokenOrNull(): String? = when (this) {
+    is ProjectTranslationEngineConfig.Api.MTranServer -> token
+    is ProjectTranslationEngineConfig.Api.Google -> apiKey
+    is ProjectTranslationEngineConfig.Api.Azure -> subscriptionKey.ifBlank { null }
+    is ProjectTranslationEngineConfig.Api.Deepl -> authKey.ifBlank { null }
+    is ProjectTranslationEngineConfig.Api.Youdao -> appKey.ifBlank { null }
+    is ProjectTranslationEngineConfig.Api.Baidu -> appKey.ifBlank { null }
+    is ProjectTranslationEngineConfig.Api.Alibaba -> accessKeySecret.ifBlank { null }
+    is ProjectTranslationEngineConfig.Api.AjaxGoogle,
+    is ProjectTranslationEngineConfig.Api.Microsoft -> null
 }
 
-private fun TranslationEngine.Api.appIdOrNull(): String? = when (this) {
-    is TranslationEngine.Api.Youdao -> appId
-    is TranslationEngine.Api.Baidu -> appId
-    is TranslationEngine.Api.Alibaba -> accessKeyId
+private fun ProjectTranslationEngineConfig.Api.appIdOrNull(): String? = when (this) {
+    is ProjectTranslationEngineConfig.Api.Youdao -> appId
+    is ProjectTranslationEngineConfig.Api.Baidu -> appId
+    is ProjectTranslationEngineConfig.Api.Alibaba -> accessKeyId
     else -> null
 }
 
-private fun TranslationEngine.Api.regionOrNull(): String? = when (this) {
-    is TranslationEngine.Api.Azure -> region
+private fun ProjectTranslationEngineConfig.Api.regionOrNull(): String? = when (this) {
+    is ProjectTranslationEngineConfig.Api.Azure -> region
     else -> null
 }
 
-private fun TranslationEngine.Api.withAppId(id: String?): TranslationEngine.Api = when (this) {
-    is TranslationEngine.Api.Youdao -> copy(appId = id.orEmpty())
-    is TranslationEngine.Api.Baidu -> copy(appId = id.orEmpty())
-    is TranslationEngine.Api.Alibaba -> copy(accessKeyId = id.orEmpty())
+private fun ProjectTranslationEngineConfig.Api.withAppId(id: String?): ProjectTranslationEngineConfig.Api = when (this) {
+    is ProjectTranslationEngineConfig.Api.Youdao -> copy(appId = id.orEmpty())
+    is ProjectTranslationEngineConfig.Api.Baidu -> copy(appId = id.orEmpty())
+    is ProjectTranslationEngineConfig.Api.Alibaba -> copy(accessKeyId = id.orEmpty())
     else -> this
 }
 
-private fun TranslationEngine.Api.withRegion(region: String?): TranslationEngine.Api = when (this) {
-    is TranslationEngine.Api.Azure -> copy(region = region)
+private fun ProjectTranslationEngineConfig.Api.withRegion(region: String?): ProjectTranslationEngineConfig.Api = when (this) {
+    is ProjectTranslationEngineConfig.Api.Azure -> copy(region = region)
     else -> this
 }
 
-private fun TranslationApiKind.Companion.of(api: TranslationEngine.Api): TranslationApiKind = when (api) {
-    is TranslationEngine.Api.MTranServer -> TranslationApiKind.MTranServer
-    is TranslationEngine.Api.Google -> TranslationApiKind.Google
-    is TranslationEngine.Api.AjaxGoogle -> TranslationApiKind.AjaxGoogle
-    is TranslationEngine.Api.Microsoft -> TranslationApiKind.Microsoft
-    is TranslationEngine.Api.Azure -> TranslationApiKind.Azure
-    is TranslationEngine.Api.Deepl -> TranslationApiKind.DeepL
-    is TranslationEngine.Api.Youdao -> TranslationApiKind.Youdao
-    is TranslationEngine.Api.Baidu -> TranslationApiKind.Baidu
-    is TranslationEngine.Api.Alibaba -> TranslationApiKind.Alibaba
+private fun TranslationApiKind.Companion.of(api: ProjectTranslationEngineConfig.Api): TranslationApiKind = when (api) {
+    is ProjectTranslationEngineConfig.Api.MTranServer -> TranslationApiKind.MTranServer
+    is ProjectTranslationEngineConfig.Api.Google -> TranslationApiKind.Google
+    is ProjectTranslationEngineConfig.Api.AjaxGoogle -> TranslationApiKind.AjaxGoogle
+    is ProjectTranslationEngineConfig.Api.Microsoft -> TranslationApiKind.Microsoft
+    is ProjectTranslationEngineConfig.Api.Azure -> TranslationApiKind.Azure
+    is ProjectTranslationEngineConfig.Api.Deepl -> TranslationApiKind.DeepL
+    is ProjectTranslationEngineConfig.Api.Youdao -> TranslationApiKind.Youdao
+    is ProjectTranslationEngineConfig.Api.Baidu -> TranslationApiKind.Baidu
+    is ProjectTranslationEngineConfig.Api.Alibaba -> TranslationApiKind.Alibaba
 }
 
-private fun TranslationEngine.Api.withConfig(
-    config: TranslationEngine.Api.ApiConfig,
-): TranslationEngine.Api = when (this) {
-    is TranslationEngine.Api.MTranServer -> copy(config = config)
-    is TranslationEngine.Api.Google -> copy(config = config)
-    is TranslationEngine.Api.AjaxGoogle -> copy(config = config)
-    is TranslationEngine.Api.Microsoft -> copy(config = config)
-    is TranslationEngine.Api.Azure -> copy(config = config)
-    is TranslationEngine.Api.Deepl -> copy(config = config)
-    is TranslationEngine.Api.Youdao -> copy(config = config)
-    is TranslationEngine.Api.Baidu -> copy(config = config)
-    is TranslationEngine.Api.Alibaba -> copy(config = config)
+private fun ProjectTranslationEngineConfig.Api.withConfig(
+    config: ProjectTranslationEngineConfig.Api.ApiConfig,
+): ProjectTranslationEngineConfig.Api = when (this) {
+    is ProjectTranslationEngineConfig.Api.MTranServer -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Google -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.AjaxGoogle -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Microsoft -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Azure -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Deepl -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Youdao -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Baidu -> copy(config = config)
+    is ProjectTranslationEngineConfig.Api.Alibaba -> copy(config = config)
 }

@@ -16,14 +16,11 @@ import mct.gui.App
 import mct.gui.AppViewModel
 import mct.gui.GuiTheme
 import mct.gui.model.GuiSettings
-import mct.gui.services.ClientManager
-import org.koin.compose.koinInject
 
 /** Lives in the GUI module so the app module needs neither the Compose compiler nor a composable of its own. */
 @Composable
 fun GuiAndroidApp(modifier: Modifier = Modifier) {
-    val clientManager = koinInject<ClientManager>()
-    val vm = remember { AppViewModel(clientManager) }
+    val vm = remember { AppViewModel() }
     val project = vm.project
 
     // Inside the project its NavDisplay handles back; outside, back closes it or the activity leaves with it open.

@@ -39,9 +39,6 @@ actual val appWorkingDirectory: String get() = appContext.filesDir.absolutePath
 /** Not offered: `WallpaperManager` needs broad storage permissions and some ROMs return a re-compressed image. */
 actual val supportsWallpaperTheme: Boolean get() = false
 
-actual fun formatEpochDate(epochMillis: Long): String =
-    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(epochMillis))
-
 /** No public reveal intent exists; the closest (`content://` via `FileProvider`) opens the file, not its folder. */
 actual fun revealInFileExplorer(path: String): Boolean = false
 

@@ -13,18 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import mct.gui.components.*
 import mct.gui.model.ApiTranslateState
 import mct.gui.model.TranslateState
 import mct.gui.model.TranslationApiKind
 import mct.gui.model.TranslationEngine
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberOpenPathPicker
+import mct.gui.platform.rememberSavePathLauncher
 import mct.gui.util.ensureJsonExt
 
 @Composable
@@ -47,25 +42,19 @@ fun TranslatePanel(
         onStateChange(currentState.copy(api = transform(api)))
     }
 
-    val inputPicker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single
-    ) { file: PlatformFile? -> file?.let { onStateChange(currentState.copy(input = platformPathOf(it))) } }
+    val inputPicker = rememberOpenPathPicker { path -> onStateChange(currentState.copy(input = path)) }
 
-    val mappingSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file: PlatformFile? ->
-        file?.let { onStateChange(currentState.copy(mappingOutput = ensureJsonExt(platformPathOf(it)))) }
+    val mappingSaver = rememberSavePathLauncher { path ->
+        onStateChange(currentState.copy(mappingOutput = ensureJsonExt(path)))
     }
-    val outputSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file: PlatformFile? ->
-        file?.let { onStateChange(currentState.copy(output = ensureJsonExt(platformPathOf(it)))) }
+    val outputSaver = rememberSavePathLauncher { path ->
+        onStateChange(currentState.copy(output = ensureJsonExt(path)))
     }
-    val termSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file: PlatformFile? ->
-        file?.let { onStateChange(currentState.copy(termOutput = ensureJsonExt(platformPathOf(it)))) }
+    val termSaver = rememberSavePathLauncher { path ->
+        onStateChange(currentState.copy(termOutput = ensureJsonExt(path)))
     }
-    val termPicker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single
-    ) { file: PlatformFile? -> file?.let { onStateChange(currentState.copy(existingTermPath = platformPathOf(it))) } }
-    val cachesPicker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single
-    ) { file: PlatformFile? -> file?.let { onStateChange(currentState.copy(cachesPath = platformPathOf(it))) } }
+    val termPicker = rememberOpenPathPicker { path -> onStateChange(currentState.copy(existingTermPath = path)) }
+    val cachesPicker = rememberOpenPathPicker { path -> onStateChange(currentState.copy(cachesPath = path)) }
 
     // A blank version means "unknown", which the service reports; a typed one has to be a number.
     val dataVersionValid = state.dataVersion.isBlank() || state.dataVersion.toIntOrNull() != null

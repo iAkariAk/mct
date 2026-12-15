@@ -11,7 +11,7 @@ import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import mct.Logger
+import mct.LoggerHolder
 import mct.MCTError
 import mct.util.unreachable
 import okio.Sink
@@ -51,7 +51,7 @@ sealed class MapDownloader<C : MapDownloaderConfig>(
 
     override fun close() {}
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     abstract suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink)
 }
 

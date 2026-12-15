@@ -56,4 +56,8 @@ include(
     "cli-jvm",
     "gui",
     "gui-android",
+    "gui-service",
+    "gui-service-core",
+    "gui-service-web",
+    "gui-worker",
 )

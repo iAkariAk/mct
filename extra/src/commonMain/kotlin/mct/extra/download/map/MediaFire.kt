@@ -7,7 +7,8 @@ import arrow.core.raise.context.raise
 import com.fleeksoft.ksoup.Ksoup
 import io.ktor.http.*
 import kotlinx.serialization.json.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import mct.util.Regex2
 import okio.ByteString.Companion.decodeBase64
 import okio.Sink
@@ -27,7 +28,7 @@ class MediaFire(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val urlString = url.toString()
         val host = url.host
@@ -59,7 +60,7 @@ class MediaFire(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
         stream(direct, sink, referer = url)
     }
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     private suspend fun downloadFolder(url: Url, sink: Sink) {
         val key = firstGroup(url.toString(), MEDIAFIRE_FOLDER_KEY)
             ?: raise(SiteError.Missing(url, "folder key"))

@@ -6,11 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import mct.LoggerLevel
-import mct.extra.ai.TOKEN_COUNT_THRESHOLD
 
 object GuiSettings {
     var prettyOutput by mutableStateOf(false)
-    var tokenThreshold by mutableIntStateOf(TOKEN_COUNT_THRESHOLD)
+    var tokenThreshold by mutableIntStateOf(20 shl 10)
     var useStreamApi by mutableStateOf(false)
     var temperature by mutableStateOf<Double?>(null)
     var concurrency by mutableIntStateOf(1)

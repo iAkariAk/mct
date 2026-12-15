@@ -2,7 +2,8 @@ package mct.extra.download.map
 
 import arrow.core.raise.context.Raise
 import io.ktor.http.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import okio.Sink
 
 class DirectFile(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
@@ -27,7 +28,7 @@ class DirectFile(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) 
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         logger.info { "Direct: $url" }
         stream(url, sink)

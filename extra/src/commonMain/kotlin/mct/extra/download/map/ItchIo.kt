@@ -7,7 +7,8 @@ import io.ktor.http.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import okio.Sink
 
 class ItchIo(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
@@ -25,7 +26,7 @@ class ItchIo(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val html = fetchPage(url)
         val [csrf, upload] = parseItchIo(html) ?: raise(SiteError.Missing(url, "csrf/upload id"))

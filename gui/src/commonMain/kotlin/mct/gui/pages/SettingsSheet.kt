@@ -22,14 +22,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import kotlinx.coroutines.launch
 import mct.gui.components.TextSwitch
 import mct.gui.model.GuiSettings
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberOpenPathPicker
 import mct.gui.platform.supportsWallpaperTheme
 import mct.gui.util.hexColor
 import mct.gui.util.oneDecimal
@@ -45,13 +41,8 @@ fun SettingsSheet(
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
 
-    val imagePicker = rememberFilePickerLauncher(
-        type = FileKitType.File(),
-        mode = FileKitMode.Single,
-    ) { file: PlatformFile? ->
-        if (file != null) {
-            scope.launch { imageThemeState.loadFromPath(platformPathOf(file)) }
-        }
+    val imagePicker = rememberOpenPathPicker { path ->
+        scope.launch { imageThemeState.loadFromPath(path) }
     }
 
     AnimatedVisibility(

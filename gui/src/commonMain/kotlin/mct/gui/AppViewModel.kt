@@ -5,20 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.*
-import mct.Env
-import mct.Notifier
-import mct.cli.NotifierHooks
-import mct.extra.ai.AiSign
-import mct.extra.translator.ai.TranslateSign
+import mct.LoggerLevel
 import mct.gui.model.*
-import mct.gui.platform.platformFileSystem
-import mct.gui.services.ClientManager
-import mct.gui.services.GuiLogger
+import mct.gui.platform.createGuiBackend
+import mct.gui.service.BackendEvent
+import mct.gui.services.GuiBackend
 import mct.gui.state.*
-import mct.on
 
 /** Composition root: wires the state holders, owns their coroutine scope, and holds panel states; behavior lives in the holders. */
-class AppViewModel(clientManager: ClientManager) {
+class AppViewModel {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private var disposed = false
@@ -28,17 +23,13 @@ class AppViewModel(clientManager: ClientManager) {
     val logs = LogConsoleState()
     val reasoning = ReasoningState()
 
-    private val notifier = Notifier {
-        on<TranslateSign> { onTranslateSign(it) }
-        on<AiSign> { onAiSign(it) }
-    }
-    val env = Env(fs = platformFileSystem, logger = GuiLogger(logs::add), notifier = notifier)
+    val backend: GuiBackend = createGuiBackend(::onEvent)
 
-    val translation = TranslationController(clientManager, env, logs, snackbarHostState, scope)
+    val translation = TranslationController(backend, logs, snackbarHostState, scope)
     val operations = OperationRunner(scope, logs, snackbarHostState)
     val settings = SettingsController(logs, translation)
-    val project = ProjectController(env, scope, operations, snackbarHostState)
-    val mapTool = MapToolController(env, operations)
+    val project = ProjectController(backend, scope, operations, snackbarHostState)
+    val mapTool = MapToolController(backend, operations)
 
     /** Extraction is the pipeline's first step, so it is what the app opens on. */
     var selectedTab by mutableStateOf(Tab.Extract)
@@ -55,26 +46,25 @@ class AppViewModel(clientManager: ClientManager) {
     var toolboxState by mutableStateOf(ToolboxState())
 
     init {
-        // In-process CLI runs publish via NotifierHooks, separate from this VM's Notifier; subscribe so their signs reach the GUI.
-        NotifierHooks.onTranslateSign(::onTranslateSign)
-        NotifierHooks.onAiSign(::onAiSign)
         scope.launch(Dispatchers.Default) { logs.collect() }
         scope.launch { reasoning.collect() }
     }
 
-    /** Sign callbacks arrive from IO workers; the holders hop back onto the UI dispatcher themselves. */
-    private fun onTranslateSign(sign: TranslateSign) {
+    /** Backend events arrive from IO workers; the holders hop back onto the UI dispatcher themselves. */
+    private fun onEvent(event: BackendEvent) {
         if (disposed) return
-        when (sign) {
-            is TranslateSign.Progress -> translation.onProgress(sign)
-        }
-    }
-
-    private fun onAiSign(sign: AiSign) {
-        if (disposed) return
-        when (sign) {
-            is AiSign.ConsumeToken -> translation.onTokenConsume(sign.count)
-            is AiSign.Reasoning -> reasoning.accept(sign)
+        when (event) {
+            is BackendEvent.Progress -> translation.onProgress(event.value)
+            is BackendEvent.Tokens -> translation.onTokenConsume(event.count)
+            is BackendEvent.Reasoning -> reasoning.accept(
+                ReasoningUpdate(event.content, event.id, event.terminated),
+            )
+            is BackendEvent.Log -> logs.add(
+                LogEntry(
+                    LoggerLevel.entries.getOrNull(event.level),
+                    event.message,
+                ),
+            )
         }
     }
 
@@ -82,6 +72,7 @@ class AppViewModel(clientManager: ClientManager) {
     fun dispose() {
         disposed = true
         translation.close()
+        backend.close()
         // Android has no window-close hook, so a setting inside the auto-save debounce is flushed on a NonCancellable scope cancel cannot reach.
         CoroutineScope(Dispatchers.Main.immediate + NonCancellable).launch { settings.flush() }
         scope.cancel()

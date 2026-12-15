@@ -1,11 +1,12 @@
 package mct.gui.platform
 
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CoroutineDispatcher
+import mct.gui.service.BackendEvent
+import mct.gui.services.GuiBackend
 import okio.FileSystem
 import okio.Path
 
-/** Host file system, okio's `SYSTEM` on both platforms, so every path the GUI handles is one the CLI can open too. */
+/** Web keeps a metadata view here. Use checkPathExists for live path checks. */
 expect val platformFileSystem: FileSystem
 
 /** commonMain's `Dispatchers` has no `IO`, so background file/network work goes through this seam. */
@@ -22,13 +23,13 @@ expect val supportsWallpaperTheme: Boolean
 
 expect fun revealInFileExplorer(path: String): Boolean
 
-expect fun formatEpochDate(epochMillis: Long): String
-
 class ImageSamples(val pixels: IntArray, val width: Int, val height: Int)
 
 expect suspend fun decodeImagePixels(path: String, maxSize: Int): ImageSamples?
 
 expect suspend fun loadWallpaperPixels(maxSize: Int): ImageSamples?
 
-/** Real file-system path of a picked file: Android returns `content://…` URIs services would treat as literal paths, so its implementation maps them back to `/storage/…`. */
-expect fun platformPathOf(file: PlatformFile): String
+/** In-process on desktop/Android, a Worker proxy on Web. */
+expect fun createGuiBackend(onEvent: (BackendEvent) -> Unit): GuiBackend
+
+expect suspend fun checkPathExists(path: String): Boolean

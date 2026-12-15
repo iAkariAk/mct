@@ -15,12 +15,6 @@ actual val appWorkingDirectory: String get() = System.getProperty("user.dir")
 
 actual val supportsWallpaperTheme: Boolean get() = true
 
-actual fun formatEpochDate(epochMillis: Long): String =
-    java.time.Instant.ofEpochMilli(epochMillis)
-        .atZone(java.time.ZoneId.systemDefault())
-        .toLocalDate()
-        .toString()
-
 private val isWindows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
 
 actual fun revealInFileExplorer(path: String): Boolean = runCatching {

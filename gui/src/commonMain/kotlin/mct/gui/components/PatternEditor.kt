@@ -11,14 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import mct.gui.model.MCTPatternEntry
 import mct.gui.model.MCTPatternSlot
 import mct.gui.model.MCTPatternState
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberOpenPathPicker
 
 @Composable
 fun MCTPatternEditor(
@@ -184,10 +180,8 @@ private fun PatternFileRow(
     onValueChange: (String) -> Unit,
     placeholder: String = "留空则使用内置规则...",
 ) {
-    val picker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single,
-    ) { file: PlatformFile? ->
-        file?.let { onValueChange(platformPathOf(it)) }
+    val picker = rememberOpenPathPicker { path ->
+        onValueChange(path)
     }
     PathRow(
         label = label,

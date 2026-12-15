@@ -1,7 +1,6 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.dsl.KotlinNativeBinaryContainer
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -26,24 +25,14 @@ kotlin {
 
     }
 
-    val exeConfigure: KotlinNativeBinaryContainer.() -> Unit = {
-        executable {
-            baseName = "mct"
-            entryPoint = "mct.cli.main"
-        }
-    }
-    mingwX64 {
-        binaries(exeConfigure)
-    }
-    linuxX64 {
-        binaries(exeConfigure)
+    mingwX64 {}
+    linuxX64 {}
+
+    wasmJs {
+        browser()
+        nodejs()
     }
 
-    tasks.named<Jar>("jvmJar") {
-        manifest {
-            attributes["Main-Class"] = "mct.cli.MainKt"
-        }
-    }
 
     sourceSets {
         commonMain.dependencies {

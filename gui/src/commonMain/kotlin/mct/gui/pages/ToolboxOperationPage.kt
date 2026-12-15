@@ -23,20 +23,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.yuroyami.kiteimage.compose.KiteImage
 import mct.gui.components.*
 import mct.gui.model.*
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.OpenFilter
+import mct.gui.platform.rememberDirectoryPathPicker
+import mct.gui.platform.rememberOpenPathPicker
+import mct.gui.platform.rememberOutputPathPicker
 import mct.gui.services.mapBitmap
 import mct.gui.services.mapSummary
 import mct.gui.state.MapToolController
 import mct.gui.util.fileNameOf
-import mct.gui.util.joinPath
 import mct.map.MapFile
 
 /** One toolbox function's form; a run belongs to the services, so leaving mid-run loses nothing. */
@@ -655,17 +652,11 @@ private fun MapFileFields(
     mapController: MapToolController,
 ) {
     // Only the formats `mct kit map` decodes are offered: anything else fails in the decoder.
-    val mapFilePicker = rememberFilePickerLauncher(
-        type = FileKitType.File(listOf("dat")),
-        mode = FileKitMode.Single,
-    ) { file: PlatformFile? ->
-        file?.let { picked -> update { it.copy(map = it.map.copy(input = platformPathOf(picked))) } }
+    val mapFilePicker = rememberOpenPathPicker(OpenFilter.Dat) { path ->
+        update { it.copy(map = it.map.copy(input = path)) }
     }
-    val mapImagePicker = rememberFilePickerLauncher(
-        type = FileKitType.Image,
-        mode = FileKitMode.Single,
-    ) { file: PlatformFile? ->
-        file?.let { mapController.overwriteImage(platformPathOf(it)) }
+    val mapImagePicker = rememberOpenPathPicker(OpenFilter.Image) { path ->
+        mapController.overwriteImage(path)
     }
 
     Text(
@@ -873,26 +864,21 @@ private fun ResultCard(visible: Boolean, content: @Composable () -> Unit) {
 /** A launcher's result belongs to the field that opened it, so each field needs its own picker. */
 @Composable
 private fun filePicker(onPicked: (String) -> Unit) =
-    rememberFilePickerLauncher(type = FileKitType.File(), mode = FileKitMode.Single) { file: PlatformFile? ->
-        file?.let { onPicked(platformPathOf(it)) }
+    rememberOpenPathPicker { path ->
+        onPicked(path)
     }
 
 @Composable
 private fun directoryPicker(onPicked: (String) -> Unit) =
-    rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let { onPicked(platformPathOf(it)) }
-    }
+    rememberDirectoryPathPicker(onPicked)
 
 @Composable
 private fun poolOutputPicker(current: String, update: Update) =
     outputPicker(current) { path -> update { it.copy(poolOutput = path) } }
 
-/** Picks a directory and keeps [keepNameFrom]'s name: the system picker cannot create a file. */
 @Composable
 private fun outputPicker(keepNameFrom: String, onPicked: (String) -> Unit) =
-    rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let { onPicked(joinPath(platformPathOf(it), outputFileName(keepNameFrom))) }
-    }
+    rememberOutputPathPicker(outputFileName(keepNameFrom), onPicked)
 
 /** The name to keep when picking a directory; anything that is not a plain file name is discarded. */
 private fun outputFileName(value: String): String {

@@ -39,6 +39,11 @@ kotlin {
         binaries(exeConfigure)
     }
 
+    wasmJs {
+        nodejs()
+        browser()
+    }
+
     tasks.named<Jar>("jvmJar") {
         manifest {
             attributes["Main-Class"] = "mct.cli.MainKt"

@@ -3,7 +3,8 @@ package mct.extra.download.map
 import arrow.core.raise.context.Raise
 import arrow.core.raise.context.ensure
 import io.ktor.http.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import mct.util.Regex2
 import okio.Sink
 
@@ -22,7 +23,7 @@ class CtmRepository(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(confi
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val urlString = url.toString()
         if ("index.php" !in urlString && "action=" !in urlString) {

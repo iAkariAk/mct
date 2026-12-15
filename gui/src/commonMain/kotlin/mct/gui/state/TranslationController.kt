@@ -1,31 +1,19 @@
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package mct.gui.state
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
-import arrow.core.raise.either
-import com.aallam.openai.client.OpenAI
 import kotlinx.coroutines.*
-import mct.Env
-import mct.LoggerLevel
-import mct.extra.ai.ChatCompletionCall
-import mct.extra.ai.createOpenAIClient
-import mct.extra.translator.ai.TranslateSign
-import mct.extra.translator.ai.optimizePrompt
-import mct.gui.model.GuiSettings
 import mct.gui.model.LogEntry
 import mct.gui.model.TranslateState
-import mct.gui.platform.ioDispatcher
-import mct.gui.services.ClientManager
-import mct.gui.services.listModels
+import mct.gui.service.AiSettings
+import mct.gui.services.GuiBackend
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-/** Translate-panel state plus the OpenAI client, whose lifecycle is confined here; a probe installs only if credentials are still current. */
+/** Translate-panel state plus the AI client lifecycle, which now belongs to the backend (in-process or Worker). */
+@OptIn(ExperimentalAtomicApi::class)
 class TranslationController(
-    val clientManager: ClientManager,
-    private val env: Env,
+    private val backend: GuiBackend,
     private val logs: LogConsoleState,
     private val snackbar: SnackbarHostState,
     private val scope: CoroutineScope,
@@ -44,11 +32,9 @@ class TranslationController(
 
     private var optimizeJob: Job? = null
 
-    // Sign callbacks arrive on IO workers, so they hop onto [scope] before touching snapshot state.
-
-    fun onProgress(sign: TranslateSign.Progress) = scope.launch {
-        progress = sign.progress
-        status = if (sign.progress >= 1f) "完成" else "翻译中..."
+    fun onProgress(value: Float) = scope.launch {
+        progress = value
+        status = if (value >= 1f) "完成" else "翻译中..."
     }
 
     fun onTokenConsume(count: Int) = scope.launch {
@@ -61,162 +47,86 @@ class TranslationController(
         status = ""
     }
 
+    private fun aiSettings() = AiSettings(
+        apiUrl = state.apiUrl.ifBlank { null },
+        token = state.apiToken,
+        model = state.model,
+        useStreamApi = mct.gui.model.GuiSettings.useStreamApi,
+        temperature = mct.gui.model.GuiSettings.temperature,
+        tokenThreshold = mct.gui.model.GuiSettings.tokenThreshold,
+        concurrency = mct.gui.model.GuiSettings.concurrency,
+        prettyOutput = mct.gui.model.GuiSettings.prettyOutput,
+    )
+
     suspend fun setupApiClient() {
-        val (url, token) = withContext(Dispatchers.Main) {
-            state.apiUrl.ifBlank { null } to state.apiToken
-        }
-
+        val url = state.apiUrl.ifBlank { null }
+        val token = state.apiToken
         if (token.isBlank()) {
-            val previous = withContext(Dispatchers.Main) {
-                clientManager.chatCompletionCall = null
-                lastProbedCredentials = null
-                clientManager.openAIClient.also {
-                    clientManager.openAIClient = null
-                    state = state.copy(availableModels = emptyList(), isModelsLoading = false)
-                }
-            }
-            closeClient(previous)
+            backend.closeAi()
+            lastProbedCredentials = null
+            state = state.copy(availableModels = emptyList(), isModelsLoading = false)
             return
         }
 
-        // Editing an unrelated field re-runs the caller's effect; skip the round-trip unless the credentials changed.
-        if (lastProbedCredentials == (url.orEmpty() to token) && clientManager.openAIClient != null) {
-            // A failed probe may have cleared the call (token edited wrong and back), so rebuild it or "开始翻译" reports 没有 API 连接.
-            if (clientManager.chatCompletionCall == null) setupChatCompletion()
+        if (lastProbedCredentials == (url.orEmpty() to token)) {
+            setupChatCompletion()
             return
         }
 
-        withContext(Dispatchers.Main) {
-            clientManager.chatCompletionCall = null
-            state = state.copy(isModelsLoading = true)
-        }
-
-        var candidate: OpenAI? = null
-        var installed = false
+        state = state.copy(isModelsLoading = true)
         try {
-            val probedClient = withContext(ioDispatcher) {
-                with(env) { createOpenAIClient(url, token) }.also { candidate = it }
-            }
-            // Many OpenAI-compatible gateways lack `GET /models`; install the client anyway with an empty list and a warning.
-            val models = withContext(ioDispatcher) {
-                runCatching { probedClient.listModels() }.onFailure {
-                    if (it is CancellationException) {
-                        ensureActive()
-                    }
-                }
-                    .onFailure { error ->
-                        logs.add(
-                            LogEntry(
-                                LoggerLevel.Warning,
-                                "无法获取模型列表（${error.message}），仍按当前配置连接",
-                            ),
-                        )
-                    }
-                    .getOrDefault(emptyList())
-            }
+            val probed = backend.probeAi(aiSettings())
             currentCoroutineContext().ensureActive()
-
-            val previous = withContext(NonCancellable + Dispatchers.Main) {
-                val credentialsStillCurrent =
-                    state.apiUrl.ifBlank { null } == url && state.apiToken == token
-                if (disposed.load() || !credentialsStillCurrent) {
-                    null
-                } else {
-                    val old = clientManager.openAIClient
-                    clientManager.openAIClient = probedClient
-                    state = state.copy(availableModels = models, isModelsLoading = false)
-                    installed = true
-                    old
-                }
-            }
-            if (!installed) return
+            if (disposed.load() || state.apiUrl.ifBlank { null } != url || state.apiToken != token) return
+            state = state.copy(availableModels = probed.models, isModelsLoading = false)
+            probed.error?.let { logs.add(LogEntry(mct.LoggerLevel.Warning, it)) }
             lastProbedCredentials = url.orEmpty() to token
-            if (previous !== probedClient) closeClient(previous)
-
-            withContext(Dispatchers.Main) {
-                // Always attempted: `setupChatCompletion` itself skips a model missing from a probed list.
-                setupChatCompletion()
-            }
+            setupChatCompletion()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            withContext(Dispatchers.Main) {
-                val credentialsStillCurrent =
-                    state.apiUrl.ifBlank { null } == url && state.apiToken == token
-                if (credentialsStillCurrent) {
-                    state = state.copy(availableModels = emptyList(), isModelsLoading = false)
-                    logs.add(LogEntry(LoggerLevel.Error, "API 连接失败: ${e.message}"))
-                }
+            if (state.apiUrl.ifBlank { null } == url && state.apiToken == token) {
+                state = state.copy(availableModels = emptyList(), isModelsLoading = false)
+                logs.add(LogEntry(mct.LoggerLevel.Error, "API 连接失败: ${e.message}"))
             }
-        } finally {
-            // A probe that did not install must not stay remembered, or the next run would skip it and never retry.
-            if (!installed) lastProbedCredentials = null
-            if (!installed) closeClient(candidate)
+            lastProbedCredentials = null
         }
     }
 
     suspend fun setupChatCompletion() {
-        if (clientManager.openAIClient == null) return
-        val model = state.model
-        if (model.isBlank()) return
+        if (state.apiToken.isBlank() || state.model.isBlank()) return
         val models = state.availableModels
-        if (models.isNotEmpty() && model !in models) return
-
-        with(env) {
-            either {
-                clientManager.chatCompletionCall = ChatCompletionCall(
-                    client = clientManager.openAIClient!!,
-                    model = model,
-                    useStreamApi = GuiSettings.useStreamApi,
-                    strict = false,
-                    temperature = GuiSettings.temperature,
-                )
-            }
-        }.onLeft {
-            logs.add(LogEntry(LoggerLevel.Warning, "切换模型失败: ${it.message}"))
-        }
+        if (models.isNotEmpty() && state.model !in models) return
+        runCatching { backend.configureAi(aiSettings()) }
+            .onFailure { logs.add(LogEntry(mct.LoggerLevel.Warning, "切换模型失败: ${it.message}")) }
     }
 
-    /** Launched on [scope], not a composition scope, so leaving the tab cannot cancel a paid request; the result merges into current state. */
+    /** Launched on [scope], not a composition scope, so leaving the tab cannot cancel a paid request. */
     fun optimizeLiteratureStyle() {
         if (optimizeJob?.isActive == true) return
-        val cl = clientManager.chatCompletionCall
-        if (cl == null) {
-            logs.add(LogEntry(LoggerLevel.Error, "请先在 API 设置中连接"))
+        if (state.apiToken.isBlank()) {
+            logs.add(LogEntry(mct.LoggerLevel.Error, "请先在 API 设置中连接"))
             return
         }
         val current = state.literatureStyle
         state = state.copy(isOptimizing = true)
         optimizeJob = scope.launch {
             try {
-                val improved = either {
-                    cl.optimizePrompt(current)
-                }.onLeft {
-                    env.logger.error { "优化失败: ${it.message}" }
-                    snackbar.showSnackbar("优化失败: ${it.message}")
-                }.getOrNull()
+                val improved = runCatching { backend.optimizePrompt(mct.gui.service.OptimizePromptRequest(current, aiSettings())) }
+                    .onFailure {
+                        logs.add(LogEntry(mct.LoggerLevel.Error, "优化失败: ${it.message}"))
+                        snackbar.showSnackbar("优化失败: ${it.message}")
+                    }
+                    .getOrNull()
                 if (improved != null) state = state.copy(literatureStyle = improved)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                env.logger.error { "优化失败: ${e.message}" }
             } finally {
                 state = state.copy(isOptimizing = false)
             }
         }
     }
 
-    private suspend fun closeClient(client: OpenAI?) {
-        if (client == null) return
-        withContext(NonCancellable + ioDispatcher) {
-            runCatching { client.close() }
-        }
-    }
-
     fun close() {
         disposed.store(true)
-        runCatching { clientManager.openAIClient?.close() }
-        clientManager.openAIClient = null
-        clientManager.chatCompletionCall = null
+        scope.launch { runCatching { backend.closeAi() } }
     }
 }

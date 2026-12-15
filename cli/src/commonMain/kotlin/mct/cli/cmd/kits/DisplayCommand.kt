@@ -83,7 +83,8 @@ private class DisplayFileCommand : BaseCommand(name = "file", "Display some file
 }
 
 private fun Terminal.renderHighlight(raw: String, newline: Boolean = true) {
-    runCatching { parseComponentOrNull(raw)?.renderOn(this@renderHighlight, newline) }.getOrNull() ?: render(raw)
+    val _ =
+        runCatching { parseComponentOrNull(raw)?.renderOn(this@renderHighlight, newline) }.getOrNull() ?: render(raw)
 }
 
 private fun parseComponentOrNull(raw: String) =

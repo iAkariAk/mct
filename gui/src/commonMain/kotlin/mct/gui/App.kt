@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import arrow.core.raise.either
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mct.gui.components.AppShell
@@ -24,7 +23,9 @@ import mct.gui.model.*
 import mct.gui.pages.*
 import mct.gui.platform.revealInFileExplorer
 import mct.gui.platform.shellBottomInsetPadding
-import mct.gui.services.*
+import mct.gui.service.*
+import mct.gui.services.snapshot
+import mct.gui.services.toBackendRequest
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -158,94 +159,109 @@ private fun AppContent(vm: AppViewModel) {
                     onRunOperation = { operation ->
                         vm.operations.launch {
                             val state = vm.toolboxState
-                            context(vm.env) {
+                            run {
                                 when (operation) {
                                     ToolboxOperation.PointerTest -> {
-                                        val result = runPointerTest(
-                                            state.pointerKind.key,
-                                            state.pointerPatternPath.takeIf { it.isNotBlank() },
-                                            state.noBuiltin,
-                                            state.pointerInput,
+                                        val result = vm.backend.pointerTest(
+                                            PointerTestRequest(
+                                                kind = state.pointerKind.key,
+                                                patternPath = state.pointerPatternPath.takeIf { it.isNotBlank() },
+                                                noBuiltin = state.noBuiltin,
+                                                pointer = state.pointerInput,
+                                            ),
                                         )
                                         // Read state at write time: the panel stays usable during the run, so writing back the pre-run snapshot would revert edits.
                                         vm.toolboxState = vm.toolboxState.copy(pointerResult = result.toString())
                                     }
 
                                     ToolboxOperation.PatternInspect -> {
-                                        val dump = inspectPattern(state.patternPatterns)
+                                        val dump = vm.backend.inspectPattern(
+                                            PatternInspectRequest(state.patternPatterns.snapshot()),
+                                        )
                                         vm.toolboxState = vm.toolboxState.copy(patternResult = dump)
                                     }
 
                                     // Preview derives its content from the field, so its branch is intentionally a no-op.
                                     ToolboxOperation.ComponentPreview -> Unit
 
-                                    ToolboxOperation.Convert -> convertFormats(state.convert)
+                                    ToolboxOperation.Convert -> vm.backend.convert(
+                                        ConvertRequest(
+                                            input = state.convert.input,
+                                            output = state.convert.output,
+                                            inputFormat = state.convert.inputFormat.key,
+                                            outputFormat = state.convert.outputFormat.key,
+                                            compression = state.convert.compression.key,
+                                            compressionLevel = state.convert.compressionLevel.toIntOrNull(),
+                                            pretty = state.convert.pretty,
+                                            batch = state.convert.batch,
+                                            currentDirectory = state.convert.currentDirectory,
+                                        ),
+                                    )
                                     // Only the load goes through this dispatch; the page's export/overwrite buttons act on the held map, not a one-shot form.
                                     ToolboxOperation.MapFile -> vm.mapTool.load(state.map.input)
-                                    ToolboxOperation.ExportSnbt -> runExportSnbt(
-                                        state.exportInput,
-                                        state.exportOutput,
+                                    ToolboxOperation.ExportSnbt -> vm.backend.exportSnbt(
+                                        ExportSnbtRequest(state.exportInput, state.exportOutput),
                                     )
 
-                                    ToolboxOperation.FlattenPool -> flattenTextPool(
-                                        state.poolInput, state.poolOutput, state.poolKind.key, state.poolSimply
+                                    ToolboxOperation.FlattenPool -> vm.backend.flattenPool(
+                                        FlattenPoolRequest(
+                                            state.poolInput, state.poolOutput, state.poolKind.key, state.poolSimply,
+                                        ),
                                     )
 
-                                    ToolboxOperation.UnflattenPool -> unflattenTextPool(
-                                        state.poolInput,
-                                        state.mappingInput,
-                                        state.poolOutput,
-                                        state.dataVersion.toIntOrNull(),
+                                    ToolboxOperation.UnflattenPool -> vm.backend.unflattenPool(
+                                        UnflattenPoolRequest(
+                                            state.poolInput,
+                                            state.mappingInput,
+                                            state.poolOutput,
+                                            state.dataVersion.toIntOrNull(),
+                                        ),
                                     )
 
-                                    ToolboxOperation.GenerateMtlx -> generateMtlxTemplate(
-                                        state.poolInput, state.poolOutput, state.mtlxSource
+                                    ToolboxOperation.GenerateMtlx -> vm.backend.generateMtlx(
+                                        GenerateMtlxRequest(state.poolInput, state.poolOutput, state.mtlxSource.name),
                                     )
 
-                                    ToolboxOperation.TranslateMtlx -> translateByMtlx(
-                                        state.mtlxInput, state.poolInput, state.poolOutput
+                                    ToolboxOperation.TranslateMtlx -> vm.backend.translateMtlx(
+                                        TranslateMtlxRequest(state.mtlxInput, state.poolInput, state.poolOutput),
                                     )
 
-                                    ToolboxOperation.ReplaceAll -> replaceAllExtractions(
-                                        state.poolInput,
-                                        state.poolOutput,
-                                        state.replacement,
-                                        state.dataVersion.toIntOrNull(),
+                                    ToolboxOperation.ReplaceAll -> vm.backend.replaceAll(
+                                        ReplaceAllRequest(
+                                            state.poolInput,
+                                            state.poolOutput,
+                                            state.replacement,
+                                            state.dataVersion.toIntOrNull(),
+                                        ),
                                     )
 
-                                    ToolboxOperation.ExportSchema -> exportPatternSchema(
-                                        when (state.schemaKind) {
-                                            SchemaKind.Command -> PatternSchemaKind.Command
-                                            SchemaKind.DataPointer -> PatternSchemaKind.DataPointer
-                                            SchemaKind.CommandRegex -> PatternSchemaKind.CommandRegex
-                                        },
-                                        state.poolOutput,
+                                    ToolboxOperation.ExportSchema -> vm.backend.exportSchema(
+                                        ExportSchemaRequest(state.schemaKind.key, state.poolOutput),
                                     )
 
                                     ToolboxOperation.CommandTest -> {
-                                        val matches = testCommandPatterns(
-                                            state.commandInput,
-                                            state.commandPatterns,
+                                        val result = vm.backend.testCommandPatterns(
+                                            CommandTestRequest(state.commandInput, state.commandPatterns.snapshot()),
                                         )
-                                        vm.toolboxState = vm.toolboxState.copy(
-                                            commandResult = matches.joinToString("\n") {
-                                                "[${it.start}, ${it.endExclusive}) ${it.content}"
-                                            }.ifBlank { "未匹配到可提取文本。" },
-                                        )
+                                        vm.toolboxState = vm.toolboxState.copy(commandResult = result)
                                     }
 
-                                    ToolboxOperation.DownloadOfficialLanguage -> either {
-                                        downloadOfficialLanguages(
-                                            state.officialMinecraftVersion,
-                                            state.officialOutput,
-                                            state.officialConcurrency.toInt(),
+                                    ToolboxOperation.DownloadOfficialLanguage -> runCatching {
+                                        vm.backend.downloadOfficialLanguages(
+                                            OfficialLangRequest(
+                                                version = state.officialMinecraftVersion,
+                                                output = state.officialOutput,
+                                                concurrency = state.officialConcurrency.toInt(),
+                                            ),
                                         )
-                                    }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
+                                    }.onFailure { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message.orEmpty()) } }
 
-                                    ToolboxOperation.CombineOfficialLanguage -> combineOfficialLanguages(
-                                        state.officialSourceLanguage,
-                                        state.officialTargetLanguage,
-                                        state.poolOutput,
+                                    ToolboxOperation.CombineOfficialLanguage -> vm.backend.combineOfficialLanguages(
+                                        CombineLangRequest(
+                                            state.officialSourceLanguage,
+                                            state.officialTargetLanguage,
+                                            state.poolOutput,
+                                        ),
                                     )
                                 }
                             }
@@ -269,14 +285,7 @@ private fun AppContent(vm: AppViewModel) {
                                 isRunning = vm.operations.isRunning,
                                 onRun = {
                                     vm.operations.launch {
-                                        context(vm.env) {
-                                            runExtraction(
-                                                vm.extractState.input,
-                                                vm.extractState.output,
-                                                vm.extractState.mode.key,
-                                                vm.extractState.patterns,
-                                            )
-                                        }
+                                        vm.backend.extract(vm.extractState.toBackendRequest())
                                     }
                                 })
 
@@ -290,41 +299,19 @@ private fun AppContent(vm: AppViewModel) {
                                     vm.translation.resetProgress()
                                     vm.reasoning.clear()
                                     vm.operations.launch(isTranslation = true) {
-                                        with(vm.env) {
-                                            either {
-                                                runTranslation(
-                                                    input = vm.translation.state.input,
-                                                    output = vm.translation.state.output,
-                                                    mappingOutput = vm.translation.state.mappingOutput,
-                                                    termOutput = vm.translation.state.termOutput,
-                                                    termPath = vm.translation.state.existingTermPath.ifBlank { null },
-                                                    cachesPath = vm.translation.state.cachesPath.ifBlank { null },
-                                                    literatureStyle = vm.translation.state.literatureStyle,
-                                                    targetLanguage = vm.translation.state.targetLanguage,
-                                                    handleGradientAggressively = vm.translation.state.handleGradientAggressively,
-                                                    mapInfo = vm.translation.state.mapInfo,
-                                                    extraPrompts = vm.translation.state.extraPrompts.ifBlank { null },
-                                                    staticChecking = vm.translation.state.staticChecking,
-                                                    dataVersion = vm.translation.state.dataVersion.toIntOrNull(),
-                                                    engine = vm.translation.state.engine,
-                                                    api = vm.translation.state.api,
-                                                    onFailure = {
-                                                        vm.scope.launch {
-                                                            vm.snackbarHostState.showSnackbar(it.message)
-                                                        }
-                                                    },
-                                                    clientManager = vm.translation.clientManager,
-                                                    onCancel = { _, salvaged ->
-                                                        vm.logs.add(
-                                                            LogEntry(
-                                                                null,
-                                                                "翻译被取消，已保存 ${salvaged.size} 条已翻译文本"
-                                                            )
-                                                        )
-                                                    },
+                                        val request = vm.translation.state.toBackendRequest()
+                                        runCatching { vm.backend.translate(request) }
+                                            .onFailure {
+                                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                                vm.logs.add(
+                                                    LogEntry(
+                                                        null,
+                                                        "翻译被取消，已保存已完成的翻译" +
+                                                            if (request.output.isNotBlank()) "" else "",
+                                                    ),
                                                 )
+                                                vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message.orEmpty()) }
                                             }
-                                        }.onLeft { vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message) } }
                                     }
                                 },
                                 onCancel = { vm.operations.cancel() },
@@ -337,23 +324,11 @@ private fun AppContent(vm: AppViewModel) {
                                 onRun = {
                                     vm.reasoning.clear()
                                     vm.operations.launch {
-                                        context(vm.env) {
-                                            runTermExtraction(
-                                                clientManager = vm.translation.clientManager,
-                                                input = vm.termExtractState.input,
-                                                output = vm.termExtractState.output,
-                                                termPath = vm.termExtractState.existingTermPath.takeIf { it.isNotBlank() },
-                                                targetLanguage = vm.termExtractState.targetLanguage,
-                                                literatureStyle = vm.termExtractState.literatureStyle,
-                                                mapInfo = vm.termExtractState.mapInfo,
-                                                extraPrompts = vm.termExtractState.extraPrompts.ifBlank { null },
-                                                onFailure = {
-                                                    vm.scope.launch {
-                                                        vm.snackbarHostState.showSnackbar(it)
-                                                    }
-                                                },
-                                            )
-                                        }
+                                        runCatching { vm.backend.extractTerms(vm.termExtractState.toBackendRequest()) }
+                                            .onFailure {
+                                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                                vm.scope.launch { vm.snackbarHostState.showSnackbar(it.message.orEmpty()) }
+                                            }
                                     }
                                 },
                                 onCancel = { vm.operations.cancel() })
@@ -364,11 +339,12 @@ private fun AppContent(vm: AppViewModel) {
                                 isRunning = vm.operations.isRunning,
                                 onRun = {
                                     vm.operations.launch {
-                                        runBackfill(
-                                            vm.env,
-                                            vm.backfillState.input,
-                                            vm.backfillState.replacements,
-                                            vm.backfillState.mode.key,
+                                        vm.backend.backfill(
+                                            BackfillRequest(
+                                                vm.backfillState.input,
+                                                vm.backfillState.replacements,
+                                                vm.backfillState.mode.key,
+                                            ),
                                         )
                                     }
                                 })
@@ -379,31 +355,12 @@ private fun AppContent(vm: AppViewModel) {
                                 isRunning = vm.operations.isRunning,
                                 onCreate = {
                                     vm.operations.launch {
-                                        val state = vm.patchState.create
-                                        context(vm.env) {
-                                            createPatchFile(
-                                                input = state.input,
-                                                mappingPath = state.mapping,
-                                                output = state.output,
-                                                kind = state.kind,
-                                                format = state.format,
-                                                validation = state.validation,
-                                                patterns = state.patterns,
-                                            )
-                                        }
+                                        vm.backend.createPatch(vm.patchState.create.toBackendRequest())
                                     }
                                 },
                                 onApply = {
                                     vm.operations.launch {
-                                        val state = vm.patchState.apply
-                                        context(vm.env) {
-                                            applyPatchFile(
-                                                input = state.input,
-                                                patchPath = state.patch,
-                                                format = state.format,
-                                                strategy = state.strategy,
-                                            )
-                                        }
+                                        vm.backend.applyPatch(vm.patchState.apply.toBackendRequest())
                                     }
                                 },
                             )

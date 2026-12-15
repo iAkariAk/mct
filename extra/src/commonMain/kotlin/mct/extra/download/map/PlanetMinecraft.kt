@@ -4,7 +4,8 @@ import arrow.core.raise.context.Raise
 import arrow.core.raise.context.raise
 import com.fleeksoft.ksoup.Ksoup
 import io.ktor.http.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import mct.util.Regex2
 import okio.Sink
 
@@ -23,7 +24,7 @@ class PlanetMinecraft(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(con
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val html = fetchPage(url)
         val thirdParty = parsePlanetMinecraft(html)

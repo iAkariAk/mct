@@ -14,10 +14,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.OpenFilter
+import mct.gui.platform.rememberOpenPathPicker
 import mct.gui.services.resolveProjectPath
 import mct.gui.state.ProjectPatternSlotEditor
 import mct.gui.util.oneDecimal
@@ -344,8 +342,8 @@ fun ConfigPatternSlotField(
     modifier: Modifier = Modifier,
 ) {
     val paths = slot.paths.value
-    val picker = rememberFilePickerLauncher(type = FileKitType.File(listOf("json"))) { file: PlatformFile? ->
-        file?.let { slot.addPath(platformPathOf(it).replace('\\', '/')) }
+    val picker = rememberOpenPathPicker(OpenFilter.Json) { path ->
+        slot.addPath(path.replace('\\', '/'))
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

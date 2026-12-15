@@ -16,6 +16,10 @@ fun String.evaluateEnvvar(): String = if (startsWith('@')) {
 
 typealias EnvvarString = @Serializable(EnvvarStringSerializer::class) Lazy<String>
 
+private class EnvvarRef(val raw: String) : Lazy<String> by lazy({ raw.evaluateEnvvar() })
+
+fun Lazy<String>.literal(): String = (this as? EnvvarRef)?.raw ?: value
+
 object EnvvarStringSerializer : KSerializer<Lazy<String>> {
     override val descriptor = PrimitiveSerialDescriptor("mct.cli.util.EnvvarString", PrimitiveKind.STRING)
 
@@ -23,5 +27,5 @@ object EnvvarStringSerializer : KSerializer<Lazy<String>> {
         encoder.encodeString(value.value)
     }
 
-    override fun deserialize(decoder: Decoder): Lazy<String> = lazy { decoder.decodeString().evaluateEnvvar() }
+    override fun deserialize(decoder: Decoder): Lazy<String> = EnvvarRef(decoder.decodeString())
 }

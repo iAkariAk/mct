@@ -18,10 +18,10 @@ data class ProjectHistoryEntry(
 @Immutable
 data class ProjectHistory(val entries: List<ProjectHistoryEntry> = emptyList())
 
-/** Translation engine `mct project init --translation-engine` accepts (the CLI's only two choices). */
+/** Translation engine `mct project init --translation-engine` accepts. */
 enum class ProjectTranslationEngine(val key: String, val label: String) {
     Ai("ai", "AI"),
-    Api("api", "API"),
+    Api("mt_tran_server", "API · MTranServer"),
 }
 
 /** A project text table: one of the two editable key→value files, or the read-only pool of texts that have no translation yet. */

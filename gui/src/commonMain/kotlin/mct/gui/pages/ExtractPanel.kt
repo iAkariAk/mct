@@ -12,16 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import mct.gui.components.*
 import mct.gui.model.ExtractState
 import mct.gui.model.MCTPatternSlot
 import mct.gui.model.MCTPatternState
 import mct.gui.model.RunMode
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberDirectoryPathPicker
+import mct.gui.platform.rememberSavePathLauncher
 import mct.gui.util.ensureJsonExt
 
 @Composable
@@ -37,11 +34,11 @@ fun ExtractPanel(
     val onPatternsChange: (MCTPatternState) -> Unit = remember(onStateChange) {
         { patterns -> onStateChange(currentState.copy(patterns = patterns)) }
     }
-    val dirPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let { onStateChange(currentState.copy(input = platformPathOf(it))) }
+    val dirPicker = rememberDirectoryPathPicker { path ->
+        onStateChange(currentState.copy(input = path))
     }
-    val fileSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file: PlatformFile? ->
-        file?.let { onStateChange(currentState.copy(output = ensureJsonExt(platformPathOf(it)))) }
+    val fileSaver = rememberSavePathLauncher { path ->
+        onStateChange(currentState.copy(output = ensureJsonExt(path)))
     }
 
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

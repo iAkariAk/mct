@@ -46,7 +46,7 @@ class ApiTranslatorTest : FreeSpec({
             )
         }
         val isCI = envvar("CI") != null
-        if (isCI) "Microsoft" { // IP ban
+        if (!isCI) "Microsoft" { // IP ban
             testEngineShouldWork(
                 MicrosoftTranslation(
                     sourceLanguage = "auto",

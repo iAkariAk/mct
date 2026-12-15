@@ -1,22 +1,30 @@
-@file:OptIn(ExperimentalSerializationApi::class)
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 
 package mct.gui.util
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.okio.decodeFromBufferedSource
-import kotlinx.serialization.json.okio.encodeToBufferedSink
-import mct.gui.platform.platformFileSystem
-import mct.gui.platform.settingsDirectory
-import okio.Path
 
 val SettingsJson = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 
+/** One named settings document; the host decides where it lives (a file on JVM, `localStorage` in the browser). */
+interface SettingStore {
+    fun exists(name: String): Boolean
+
+    fun read(name: String): String?
+
+    fun write(name: String, text: String)
+
+    /** User-visible location, used in log messages. */
+    fun describe(name: String): String
+}
+
+expect fun settingsStore(): SettingStore
+
 interface Setting<T> {
-    val path: Path
-    fun exists(): Boolean = platformFileSystem.exists(path)
+    val path: String
+    fun exists(): Boolean
 
     fun loadOrNull(): T?
 
@@ -26,26 +34,25 @@ interface Setting<T> {
 }
 
 inline fun <reified T> setting(name: String, crossinline default: () -> T): Setting<T> = object : Setting<T> {
-    override val path: Path = settingsDirectory / ("$name.json")
+    override val path: String get() = settingsStore().describe(name)
 
-    /** Serialises writes: debounced auto-save, shutdown flush and project-history updates share the temp path and could move a half-written file; a [Mutex] because [save] suspends, so a thread-affine lock could not be released by the resuming thread. */
+    /** Serialises writes: debounced auto-save, shutdown flush and project-history updates could otherwise interleave. */
     private val writeLock = Mutex()
 
+    override fun exists(): Boolean = settingsStore().exists(name)
+
     override fun loadOrNull(): T? {
-        if (!platformFileSystem.exists(path)) return null
-        return runCatching {
-            platformFileSystem.read(path) { SettingsJson.decodeFromBufferedSource<T>(this) }
-        }.getOrNull()
+        val store = settingsStore()
+        if (!store.exists(name)) return null
+        return runCatching { SettingsJson.decodeFromString<T>(store.read(name).orEmpty()) }.getOrNull()
     }
 
     override fun load(): T = loadOrNull() ?: default()
 
-    /** Atomic write: a crash mid-write leaves the previous contents instead of a truncated file that [loadOrNull] would replace with defaults. */
+    /** A failed write is reported to the caller, which logs it; the previous document stays readable. */
     override suspend fun save(value: T): Boolean = writeLock.withLock {
         runCatching {
-            writeAtomically(platformFileSystem, path) { temp ->
-                platformFileSystem.write(temp) { SettingsJson.encodeToBufferedSink<T>(value, this) }
-            }
+            settingsStore().write(name, SettingsJson.encodeToString<T>(value))
             true
         }.getOrElse { false }
     }

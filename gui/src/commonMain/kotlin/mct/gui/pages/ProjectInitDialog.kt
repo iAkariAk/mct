@@ -13,12 +13,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
 import mct.gui.components.EnumButtonGroup
 import mct.gui.components.PathRow
 import mct.gui.model.ProjectTranslationEngine
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberDirectoryPathPicker
 import mct.gui.state.ProjectController
 
 /** The "new project" form; fields live in [ProjectController.initForm] so dismissing keeps them. */
@@ -30,11 +28,11 @@ fun ProjectInitDialog(
 ) {
     val form = controller.initForm
     // Both pickers choose directories: `--project-dir` creates the project folder, `--from` copies a world.
-    val directoryPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let { controller.updateInitForm { form -> form.copy(directory = platformPathOf(it)) } }
+    val directoryPicker = rememberDirectoryPathPicker { path ->
+        controller.updateInitForm { form -> form.copy(directory = path) }
     }
-    val sourcePicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let { controller.updateInitForm { form -> form.copy(source = platformPathOf(it)) } }
+    val sourcePicker = rememberDirectoryPathPicker { path ->
+        controller.updateInitForm { form -> form.copy(source = path) }
     }
     AlertDialog(
         // The run is already in flight once it starts; allowing dismissal would hide its output.
@@ -50,7 +48,7 @@ fun ProjectInitDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PathRow(
-                    label = "CLI 工作目录",
+                    label = "项目工作目录",
                     placeholder = "项目将创建在该目录下",
                     value = form.directory,
                     onValueChange = { controller.updateInitForm { f -> f.copy(directory = it) } },

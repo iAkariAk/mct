@@ -48,17 +48,18 @@ import mct.mtl.translateByMTLX
 import mct.patch.*
 import mct.region.backfillRegion
 import mct.region.extractFromRegion
+import mct.util.IO
 import mct.util.io.*
 import mct.util.unreachable
 import okio.FileSystem
 import okio.Path
-import okio.openZip
 import okio.use
 
 private const val PREPROCESSING = "preprocessing.json"
 private const val DOWNLOADER = "downloader.json"
 private const val SRC_ZIP_CACHE = "src.zip"
 private const val SRC_ZIP_TMP = "src.zip.tmp"
+private const val SRC_UNZIP_TMP = "src_tmp"
 private const val SRC_TMP = "src.tmp"
 private const val POOL_CACHE = "all_texts.json"
 private const val REGION_EXTRACTION_CACHE = "region_extractions.json"
@@ -108,7 +109,7 @@ private class Init : BaseCommand(name = "init") {
             fs.deleteRecursively(srcTarget)
         }
         try {
-            context(fs) { mapDir.copyToRecursively(srcTarget) }
+            mapDir.copyToRecursively(srcTarget)
         } catch (e: Exception) {
             printlnRed("Failed to copy world: ${e.message ?: "unknown error"}")
             panic("Failed to copy world: ${e.message ?: "unknown error"}")
@@ -207,16 +208,14 @@ private abstract class ProjectCommand(name: String? = null, help: String? = null
     }
 
     context(_: Raise<MCTError>)
-    suspend fun createCall() = context(env) {
-        ChatCompletionCall(
-            apiUrl = ai.apiUrl,
-            token = ai.token,
-            model = ai.model,
-            useStreamApi = ai.useStreamApi,
-            temperature = ai.temperature,
-            logLevel = if (ai.enableHttpLogging) LogLevel.All else LogLevel.None,
-        )
-    }
+    suspend fun createCall() = ChatCompletionCall(
+        apiUrl = ai.apiUrl,
+        token = ai.token,
+        model = ai.model,
+        useStreamApi = ai.useStreamApi,
+        temperature = ai.temperature,
+        logLevel = if (ai.enableHttpLogging) LogLevel.All else LogLevel.None,
+    )
 
     fun registerLLMOutput(): LLMOutput {
         val output = object : LLMOutput {
@@ -333,7 +332,7 @@ private class Download : ProjectCommand("download", "Download the map from `sour
             emptyMap()
         }
         val tmpZip = cache(SRC_ZIP_TMP)
-        val tmpSrc = projectDir / SRC_TMP
+        val tmpSrc = cache(SRC_TMP)
         fs.delete(tmpZip, mustExist = false)
         fs.deleteRecursively(tmpSrc, mustExist = false)
 
@@ -344,10 +343,8 @@ private class Download : ProjectCommand("download", "Download the map from `sour
                 }
 
                 logger.info { "Downloading $url" }
-                context(logger) {
-                    fs.sink(tmpZip).use { sink ->
-                        downloader.download(configs, url, sink)
-                    }
+                fs.sink(tmpZip).use { sink ->
+                    downloader.download(configs, url, sink)
                 }
             }
 
@@ -356,15 +353,16 @@ private class Download : ProjectCommand("download", "Download the map from `sour
             printlnGreen("Downloaded. Save at $srcZipFile.")
 
             logger.info { "Extracting $srcZipFile" }
-            fs.openZip(srcZipFile).use { zfs ->
-                val worldDir = locateWorldDir(zfs)
-                enforceNotNull(worldDir) {
-                    "Cannot locate the world dir from $srcZipFile"
-                }
-
-                crossFSCopyRecursively(zfs, worldDir, fs, tmpSrc)
+            fs.readZip(srcZipFile) { zfs ->
+                zfs.unzipTo(fs, tmpSrc)
             }
-            fs.atomicMove(tmpSrc, srcDir)
+            val worldDir = locateWorldDir(fs, tmpSrc)
+            enforceNotNull(worldDir) {
+                "Cannot locate the world dir from $srcZipFile"
+            }
+
+            fs.atomicMove(worldDir, srcDir)
+            fs.deleteRecursively(tmpSrc)
         } catch (t: Throwable) {
             val _ = runCatching { fs.delete(tmpZip, mustExist = false) }
             val _ = runCatching { fs.deleteRecursively(tmpSrc, mustExist = false) }
@@ -626,7 +624,7 @@ private class Build : ProjectCommand("build", "Build translated world") {
             fs.deleteRecursively(buildDir)
         }
         try {
-            context(fs) { srcDir.copyToRecursively(buildDir) }
+            srcDir.copyToRecursively(buildDir)
         } catch (e: Exception) {
             printlnRed("Failed to copy world: ${e.message ?: "unknown error"}")
             panic("Failed to copy world: ${e.message ?: "unknown error"}")

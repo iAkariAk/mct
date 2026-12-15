@@ -12,18 +12,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import mct.gui.components.ActionButton
 import mct.gui.components.EnumButtonGroup
 import mct.gui.components.PanelSection
 import mct.gui.components.PathRow
 import mct.gui.model.BackfillState
 import mct.gui.model.RunMode
-import mct.gui.platform.platformPathOf
+import mct.gui.platform.rememberDirectoryPathPicker
+import mct.gui.platform.rememberOpenPathPicker
 
 @Composable
 fun BackfillPanel(
@@ -34,12 +30,10 @@ fun BackfillPanel(
 ) {
     // Latest state at invocation time keeps every field callback's identity stable.
     val currentState by rememberUpdatedState(state)
-    val dirPicker = rememberDirectoryPickerLauncher { file: PlatformFile? ->
-        file?.let { onStateChange(currentState.copy(input = platformPathOf(it))) }
+    val dirPicker = rememberDirectoryPathPicker { path ->
+        onStateChange(currentState.copy(input = path))
     }
-    val filePicker = rememberFilePickerLauncher(
-        type = FileKitType.File(), mode = FileKitMode.Single
-    ) { file: PlatformFile? -> file?.let { onStateChange(currentState.copy(replacements = platformPathOf(it))) } }
+    val filePicker = rememberOpenPathPicker { path -> onStateChange(currentState.copy(replacements = path)) }
 
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelSection("输入 / 输出", Icons.Outlined.FolderOpen) {

@@ -4,7 +4,6 @@ import arrow.core.raise.context.Raise
 import arrow.core.raise.context.raise
 import io.ktor.client.*
 import io.ktor.client.call.*
-import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
@@ -18,11 +17,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mct.*
 import mct.util.IO
+import mct.util.io.readZip
 import mct.util.removePrefixOrNull
+import no.synth.kmpzip.okio.asSource
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.buffer
-import okio.openZip
 import okio.use
 
 sealed interface OfficialLangDownloadError : MCTError {
@@ -33,10 +32,8 @@ sealed interface OfficialLangDownloadError : MCTError {
 
 context(_: LoggerHolder, _: FSHolder, _: Raise<OfficialLangDownloadError>)
 suspend fun downloadOfficialLang(
-    mcVersion: String = "latest",
-    output: Path,
-    concurrency: Int = 20
-) = HttpClient(CIO) {
+    mcVersion: String = "latest", output: Path, concurrency: Int = 20
+) = HttpClient() {
     install(ContentNegotiation) {
         json()
     }
@@ -64,8 +61,9 @@ suspend fun downloadOfficialLang(
             (latest["snapshot"] ?: latest["release"]!!).jsonPrimitive.content
         } else mcVersion
         val versions = totalVersionManifest["versions"]!!.jsonArray
-        val version = versions.find { it.jsonObject["id"]!!.jsonPrimitive.content == id }?.jsonObject
-            ?: raise(OfficialLangDownloadError.VersionNotFound(mcVersion))
+        val version = versions.find { it.jsonObject["id"]!!.jsonPrimitive.content == id }?.jsonObject ?: raise(
+            OfficialLangDownloadError.VersionNotFound(mcVersion)
+        )
         logger.info { "Got version: $id" }
         val versionDir = output / id
         val cacheDir = versionDir / "caches"
@@ -85,9 +83,12 @@ suspend fun downloadOfficialLang(
             client.downloadAndValidate(clientJarUrl, clientJarFile, clientJarSha1)
             logger.info { "Downloaded client.jar with sha1: $clientJarSha1" }
 
-            // TODO: a kmp openZIP
-            fs.openZip(clientJarFile).use { zfs ->
-                zfs.source("/assets/minecraft/lang/en_us.json".toPath()).buffer().use { source ->
+            fs.readZip(clientJarFile) { zis ->
+                val _ = generateSequence { zis.nextEntry }
+                    .firstOrNull { it.name == "assets/minecraft/lang/en_us.json" }
+                    ?: error("Cannot find `assets/minecraft/lang/en_us.json` in client.jar")
+
+                zis.asSource().buffer().use { source ->
                     fs.sink(langFile("en_us")).use { sink ->
                         source.readAll(sink)
                     }
@@ -99,19 +100,18 @@ suspend fun downloadOfficialLang(
         val assetIndexUrl = versionManifest["assetIndex"]!!.jsonObject["url"]!!.jsonPrimitive.content
         val assetIndex = client.get(assetIndexUrl).body<JsonObject>()
         val assets = assetIndex["objects"]!!.jsonObject
-        assets.asSequence()
-            .mapNotNull { [fileName, asset] ->
-                fileName.removePrefixOrNull("minecraft/lang/")?.let { langFileName ->
-                    langFileName.toString() to asset.jsonObject
-                }
-            }.forEach { [fileName, asset] ->
-                val assetSha1 = asset.jsonObject["hash"]!!.jsonPrimitive.content
-                val assetUrl = "https://resources.download.minecraft.net/${assetSha1.take(2)}/$assetSha1"
-                launch(dispatcher) {
-                    client.downloadAndValidate(assetUrl, versionDir / fileName, assetSha1)
-                    logger.info { "Downloaded $fileName." }
-                }
+        assets.asSequence().mapNotNull { [fileName, asset] ->
+            fileName.removePrefixOrNull("minecraft/lang/")?.let { langFileName ->
+                langFileName.toString() to asset.jsonObject
             }
+        }.forEach { [fileName, asset] ->
+            val assetSha1 = asset.jsonObject["hash"]!!.jsonPrimitive.content
+            val assetUrl = "https://resources.download.minecraft.net/${assetSha1.take(2)}/$assetSha1"
+            launch(dispatcher) {
+                client.downloadAndValidate(assetUrl, versionDir / fileName, assetSha1)
+                logger.info { "Downloaded $fileName." }
+            }
+        }
     }
 
     logger.info { "Done" }

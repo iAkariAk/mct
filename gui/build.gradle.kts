@@ -33,9 +33,14 @@ kotlin {
         }
     }
 
+    wasmJs {
+        browser { commonWebpackConfig { outputFileName = "gui.js" } }
+        binaries.executable()
+    }
+
     android {
         namespace = "mct.gui"
-        compileSdk = 36
+        compileSdk = 37
         // 26, not 24: mordant's JVM interface is dexed only from API 26 and the CLI runs in process.
         minSdk = 26
         // Must match the other modules' JVM 25: their bytecode cannot inline lower.
@@ -44,46 +49,60 @@ kotlin {
         enableCoreLibraryDesugaring = true
     }
 
+    applyDefaultHierarchyTemplate()
     sourceSets {
-        // Plain `srcDir`, not a hierarchy group: the AGP Kotlin target skips the hierarchy template,
-        // which would orphan `androidMain` and leave its `expect`s unresolved.
-        getByName("desktopMain").kotlin.srcDir("src/jvmSharedMain/kotlin")
-        getByName("androidMain").kotlin.srcDir("src/jvmSharedMain/kotlin")
+        create("jvmSharedMain") {
+            dependsOn(commonMain.get())
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
+        }
+        getByName("desktopMain").dependsOn(getByName("jvmSharedMain"))
+        getByName("androidMain").dependsOn(getByName("jvmSharedMain"))
 
-        commonMain.dependencies {
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.ui)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.material.icons.extended)
-            implementation(libs.adaptive.navigation.suite)
-            implementation(libs.navigation3.runtime)
-            implementation(libs.navigation3.ui)
-            implementation(project(":mct"))
+        commonMain {
+            dependencies {
+                implementation(project(":gui-service"))
+                api(project(":mct"))
+                implementation(libs.compose.runtime)
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.ui)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.material.icons.extended)
+                implementation(libs.adaptive.navigation.suite)
+                implementation(libs.navigation3.runtime)
+                implementation(libs.navigation3.ui)
+                implementation(libs.filekit.dialogs.compose)
+                implementation(libs.material.kolor)
+                implementation(libs.kmpalette.core)
+                implementation(libs.kiteimage)
+                implementation(libs.kiteimage.compose)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.datetime)
+                implementation(libs.kotlinx.serialization.json.okio)
+            }
+        }
+
+        getByName("jvmSharedMain").dependencies {
+            implementation(project(":gui-service-core"))
             implementation(project(":extra"))
             implementation(project(":cli"))
-            implementation(libs.filekit.dialogs.compose)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
-            implementation(libs.material.kolor)
-            implementation(libs.kmpalette.core)
-            implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.kotlinx.serialization.json.okio)
         }
 
         getByName("desktopMain").dependencies {
             // Host-only: a distribution runs on the platform it was packaged for.
             implementation(compose.desktop.currentOs)
-            implementation(libs.kiteimage)
-            implementation(libs.kiteimage.compose)
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.bundles.jna)
         }
 
         getByName("androidMain").dependencies {
-            implementation(libs.kiteimage)
-            implementation(libs.kiteimage.compose)
             implementation(libs.kotlinx.coroutines.android)
+        }
+
+        getByName("wasmJsMain").dependencies {
+            implementation(project(":gui-service-web"))
+            implementation(kotlinWrappers.browser)
         }
     }
 }
@@ -145,5 +164,19 @@ tasks.withType<ShadowJar>().configureEach {
     configurations.add(portableDesktopPlatforms)
 }
 
-
-
+tasks.named<ProcessResources>("wasmJsProcessResources") {
+    val worker = project(":gui-worker")
+    // Distribution/assemble builds ship the production Worker; the dev server keeps the development one.
+    val production = gradle.startParameter.taskNames.any { name ->
+        name.contains("Distribution", ignoreCase = true) ||
+            name.contains("Production", ignoreCase = true) ||
+            name.endsWith("build") || name.endsWith("assemble")
+    }
+    val mode = if (production) "production" else "development"
+    val webpackTask = if (production) "wasmJsBrowserProductionWebpack" else "wasmJsBrowserDevelopmentWebpack"
+    dependsOn(":gui-worker:$webpackTask", ":gui-worker:wasmJsProcessResources")
+    into("worker") {
+        from(worker.layout.buildDirectory.dir("kotlin-webpack/wasmJs/${mode}Executable"))
+        from(worker.layout.buildDirectory.dir("processedResources/wasmJs/main"))
+    }
+}

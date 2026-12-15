@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import mct.extra.translator.ai.MapInfo
+import mct.gui.platform.checkPathExists
 import mct.gui.platform.ioDispatcher
-import mct.gui.util.pathExists
 import kotlin.time.Duration.Companion.milliseconds
 
 private enum class ActionButtonVisualState {
@@ -125,7 +125,7 @@ internal fun rememberMissingPath(value: String, mustExist: Boolean): Boolean {
         missing = false
         if (!mustExist || value.isBlank()) return@LaunchedEffect
         delay(PATH_CHECK_DEBOUNCE_MILLIS.milliseconds)
-        missing = withContext(ioDispatcher) { !pathExists(value) }
+        missing = withContext(ioDispatcher) { runCatching { !checkPathExists(value) }.getOrDefault(false) }
     }
     return missing
 }

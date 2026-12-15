@@ -11,7 +11,8 @@ import io.ktor.http.*
 import io.ktor.utils.io.*
 import kotlinx.io.okio.asKotlinxIoRawSink
 import kotlinx.serialization.json.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import mct.util.Regex2
 import okio.Sink
 import kotlin.io.encoding.Base64
@@ -36,7 +37,7 @@ class Mega(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val urlString = url.toString()
         val fragment = urlString.substringAfter('#', "")
@@ -47,7 +48,7 @@ class Mega(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
         }
     }
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     private suspend fun downloadFile(url: Url, fragment: String, sink: Sink) {
         val urlString = url.toString()
         val id = firstGroup(urlString, MEGA_FILE_ID)
@@ -66,7 +67,7 @@ class Mega(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
         streamMega(urlOf(direct), key8, sink)
     }
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     private suspend fun downloadFolder(url: Url, fragment: String, sink: Sink) {
         val urlString = url.toString()
         val id = firstGroup(urlString, MEGA_FOLDER_ID)

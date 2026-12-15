@@ -11,7 +11,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import okio.Sink
 
 
@@ -63,7 +64,7 @@ class CtmMaps(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config) {
         raise(SiteError.Unsupported(url, "no supported download link"))
     }
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val innerUrl = getInnerUrl(url, configs)
         logger.info { "CTMMaps: $innerUrl" }

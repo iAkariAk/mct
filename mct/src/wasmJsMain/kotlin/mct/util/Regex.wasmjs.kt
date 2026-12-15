@@ -34,8 +34,10 @@ actual class Regex2 actual constructor(
 ) {
     actual val pattern = pattern
     actual val options = options.toSet()
-    private val compiledPattern = translatePattern(pattern, this.options)
-    private val flags = buildFlags(compiledPattern, this.options)
+    private val inline = parseLeadingOptions(pattern)
+    private val effectiveOptions = this.options + inline.second
+    private val compiledPattern = translatePattern(inline.first, effectiveOptions)
+    private val flags = buildFlags(compiledPattern, effectiveOptions)
 
     /**
      * Whole-input match: `^(?:p)(?![\s\S])`.
@@ -182,6 +184,21 @@ actual class Regex2 actual constructor(
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+
+/** JS has no inline flag groups; JVM's leading `(?ismx)` applies to the whole pattern, so hoist it into options. */
+private fun parseLeadingOptions(pattern: String): Pair<String, Set<RegexOption>> {
+    val match = Regex("^\\(\\?([imsx]+)\\)").find(pattern) ?: return pattern to emptySet()
+    val options = match.groupValues[1].mapNotNull {
+        when (it) {
+            'i' -> RegexOption.IGNORE_CASE
+            'm' -> RegexOption.MULTILINE
+            's' -> RegexOption.DOT_MATCHES_ALL
+            'x' -> RegexOption.COMMENTS
+            else -> null
+        }
+    }.toSet()
+    return pattern.removeRange(match.range) to options
+}
 
 private fun buildFlags(pattern: String, options: Set<RegexOption>): String {
     val sb = StringBuilder("gd")

@@ -6,7 +6,8 @@ import arrow.core.raise.context.ensure
 import arrow.core.raise.context.raise
 import com.fleeksoft.ksoup.Ksoup
 import io.ktor.http.*
-import mct.Logger
+import mct.LoggerHolder
+import mct.logger
 import mct.util.Regex2
 import okio.Sink
 
@@ -27,7 +28,7 @@ class GoogleDrive(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config)
 
     override val domains = DOMAINS
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     override suspend fun download(configs: MapDownloaderConfigSet, url: Url, sink: Sink) {
         val urlString = url.toString()
         val folder = firstGroup(urlString, DRIVE_FOLDER_ID)
@@ -42,7 +43,7 @@ class GoogleDrive(config: NoConfig = NoConfig) : MapDownloader<NoConfig>(config)
         stream(driveFileUrl(id), sink)
     }
 
-    context(_: Raise<MapDownloaderError>, logger: Logger)
+    context(_: Raise<MapDownloaderError>, _: LoggerHolder)
     private suspend fun resolveFolder(id: String, depth: Int): List<Url> {
         val page = either {
             fetchPage(Url("https://drive.google.com/embeddedfolderview?id=$id#list"))
