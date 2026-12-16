@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -120,7 +121,13 @@ internal fun RuleForm(slot: PatternSlot, obj: JsonObject, change: (JsonObject) -
 internal fun Choices(selected: String, options: List<Pair<String, String>>, select: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (value, label) ->
-            FilterChip(selected == value, { if (selected != value) select(value) }, { Text(label) })
+            FilterChip(
+                selected = selected == value,
+                onClick = { if (selected != value) select(value) },
+                label = { Text(label) },
+                leadingIcon = if (selected == value) ({ Icon(Icons.Outlined.Check, null) }) else null,
+                shape = MaterialTheme.shapes.extraLarge,
+            )
         }
     }
 }

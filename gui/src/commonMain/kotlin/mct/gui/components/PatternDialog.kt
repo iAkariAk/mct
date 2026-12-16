@@ -67,7 +67,12 @@ private fun PatternDialog(type: MCTPatternSlot, path: String, dismiss: () -> Uni
             error = "读取失败 · ${e.message}"
         }
     }
-    fun source(): String {
+    fun source(single: Boolean = false): String {
+        if (single) {
+            val draft = drafts[selected]
+            draft.preview.getOrThrow()
+            return document.encode(listOf(draft.value.getOrThrow()), emptyList())
+        }
         val rows = drafts.mapIndexed { i, draft ->
             draft.preview.getOrElse { kotlin.error("规则 ${i + 1} · ${it.message}") }
             draft.value.getOrThrow()
@@ -121,10 +126,11 @@ private fun PatternDialog(type: MCTPatternSlot, path: String, dismiss: () -> Uni
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(type.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    FilledTonalButton(enabled = ready && !saving, onClick = {
+                    if (!empty) FilledTonalButton(enabled = ready && !saving, onClick = {
                         add()
                     }) {
                         Icon(Icons.Outlined.Add, null)
+                        Spacer(Modifier.width(8.dp))
                         Text("添加规则")
                     }
                 }
@@ -187,7 +193,7 @@ private fun PatternDialog(type: MCTPatternSlot, path: String, dismiss: () -> Uni
                             removed = selected to drafts.removeAt(selected)
                             selected = selected.coerceAtMost(drafts.lastIndex).coerceAtLeast(0)
                         },
-                        source = ::source,
+                        source = ::source, presets = presets,
                     )
                 } else Spacer(Modifier.weight(1f))
                 removed?.let { (index, draft) ->
@@ -201,9 +207,13 @@ private fun PatternDialog(type: MCTPatternSlot, path: String, dismiss: () -> Uni
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, maxLines = 3) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     TextButton(onClick = ::close, enabled = !saving) { Text("取消") }
-                    if (path.isNotBlank()) TextButton(enabled = ready && !saving, onClick = {
+                    if (path.isNotBlank()) OutlinedButton(enabled = ready && !saving, onClick = {
                         saver.launch(slot.name)
                     }) { Text("另存为") }
                     Button(enabled = ready && !saving, onClick = {
